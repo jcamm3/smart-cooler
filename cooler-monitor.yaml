@@ -1,28 +1,24 @@
 #**************************************************************
 #  Project:           Cooler Monitor
-#  Device/Board:      ESP32-C6 (Seeed Studio XIAO ESP32-C6) on the
-#                     Seeed Studio Expansion Board Base for XIAO
-#  Version:           2.8.0
+#  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
+#  Version:           1.3.4
 #  Author:            John Camm
-#  Last Updated:      2026-12-13
+#  Last Updated:      2026-12-08
 #**************************************************************
 #  DESCRIPTION
 #    Controls temperature in a cold storage room using a heater
 #    and external fans. Monitors Dallas 1-Wire temperature sensors
-#    and shows real-time status on the expansion board's OLED.
-#    Runtime-settable target, margin, and hysteresis. The XIAO's
-#    LED is on while running and blinks when switched off; the
-#    expansion board's buzzer sounds alerts, its button wakes the
-#    display and toggles power, and its RTC keeps time offline.
+#    and includes OLED display with real-time status. Features
+#    runtime-settable target, margin, and hysteresis. Visual status
+#    indication via onboard RGB LED (green/blue/red flashing).
 #**************************************************************
 #  DEVICE SPECIFICATIONS
 #
-#  - Board: Seeed Studio XIAO ESP32-C6 (built-in antenna)
-#  - Expansion Board Base for XIAO: SSD1306 128x64 OLED (I2C 0x3C),
-#    PCF8563 RTC (I2C 0x51), passive buzzer, user button
+#  - Board: ESP32-C3-DevKitM-1
 #  - Temperature Sensors: DS18B20 1-Wire (Room, Fins, Outside)
-#  - Relays: XL9535-K2V5 4-channel I2C relay board (XL9535 expander,
-#    I2C 0x20): relay A0 = Heater (AC), A1 = Outside Fans, A2/A3 spare
+#  - OLED Display: SSD1306 128x64 I2C
+#  - Onboard Neopixel LED for status indication
+#  - GPIO Relays: Heater (AC) and Outside Fans
 #
 #**************************************************************
 #  SENSOR SPECIFICATIONS
@@ -35,31 +31,18 @@
 #  - Uptime and Wi-Fi diagnostic sensors
 #
 #**************************************************************
-#  GPIO PIN ASSIGNMENTS (XIAO pin / GPIO)
+#  GPIO PIN ASSIGNMENTS
 #
-#  - D0  / GPIO0:  1-Wire Bus (DS18B20), Grove A0/D0 port, 4.7k pull-up
-#  - D1  / GPIO1:  User button (expansion board)
-#  - D3  / GPIO21: Passive buzzer (expansion board, A3)
-#  - D4  / GPIO22: I2C SDA (OLED, RTC, relay board)
-#  - D5  / GPIO23: I2C SCL (OLED, RTC, relay board)
-#  - D6  / GPIO16: free (was the Heater (AC) relay before 2.8.0)
-#  - D7  / GPIO17: free (was the Outside Fans relay before 2.8.0)
-#  -       GPIO15: XIAO user LED (active low)
-#  -       GPIO3:  RF switch power (low = on)
-#  -       GPIO14: Antenna select (low = built-in)
+#  - GPIO04: Heater (AC) Relay Output
+#  - GPIO05: Outside Fans Relay Output
+#  - GPIO07: I2C SCL (OLED Display)
+#  - GPIO09: I2C SDA (OLED Display)
+#  - GPIO08: Neopixel (Onboard LED)
+#  - GPIO10: 1-Wire Bus (DS18B20 Temperature Sensors)
 #
 #**************************************************************
 #  CHANGELOG: see CHANGELOG.md
 #**************************************************************
-
-# === Control Tunables ===
-substitutions:
-  freeze_temp: "32.0"        # °F: fins at or below this start freeze recovery
-  min_ac_on_s: "120"         # s: AC runs at least this long before a normal stop (safety stops are immediate)
-  min_ac_off_s: "180"        # s: AC rests at least this long before restarting; also applies after boot
-  fan_start_delta: "20.0"    # °F: outside must be this much colder than the room to START the fans
-  fan_stop_delta: "15.0"     # °F: fans keep running while outside is at least this much colder
-  probe_fault_ticks: "6"     # 5 s control ticks with no reading before a probe counts as failed (6 = 30 s)
 
 # === ESPHome Core Configuration ===
 esphome:
@@ -68,33 +51,23 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.cooler-monitor"
-    version: "2.8.0"
-  platformio_options:
-    board_upload.maximum_size: 4194304
+    version: "1.4.0"
   on_boot:
-    - priority: 250
-      then:
-        # XIAO ESP32-C6 RF switch: power it (GPIO3 low) and select the
-        # built-in antenna (GPIO14 low).
-        - lambda: |-
-            gpio_reset_pin(GPIO_NUM_3);
-            gpio_set_direction(GPIO_NUM_3, GPIO_MODE_OUTPUT);
-            gpio_set_level(GPIO_NUM_3, 0);
-            gpio_reset_pin(GPIO_NUM_14);
-            gpio_set_direction(GPIO_NUM_14, GPIO_MODE_OUTPUT);
-            gpio_set_level(GPIO_NUM_14, 0);
-    - priority: 600
-      then:
-        # Set the clock from the RTC before Wi-Fi and SNTP are up.
-        - pcf8563.read_time: rtc_time
+    priority: -100
+    then:
+      - if:
+          condition:
+            lambda: "return isnan(id(room_temp).state);"
+          then:
+            - switch.turn_off: heater
+            - switch.turn_off: ext_fans
+            - logger.log: "Sensor read failure on boot. Relays disabled."
 
 # === Hardware Details ===
 esp32:
-  board: esp32-c6-devkitc-1
-  variant: esp32c6
-  flash_size: 4MB
+  board: esp32-c3-devkitm-1
   framework:
-    type: esp-idf
+    type: arduino
 
 # === Logging ===
 logger:
@@ -104,15 +77,6 @@ logger:
 api:
   encryption:
     key: !secret cooler_monitor__encryption_key
-  actions:
-    # Lets Home Assistant play any RTTTL tune on the buzzer.
-    - action: rtttl_play
-      variables:
-        song_str: string
-      then:
-        - rtttl.play:
-            id: buzzer_rtttl
-            rtttl: !lambda 'return song_str;'
 
 ota:
   - platform: esphome
@@ -126,25 +90,17 @@ wifi:
   ap:
     ssid: "Cooler Fallback Hotspot"
     password: !secret wifi_ap_password
-  # 0s = never reboot on Wi-Fi loss: a reboot resets the outputs, and the control
-  # logic runs on its own without the network.
-  reboot_timeout: 0s
 
 captive_portal:
 
 packages:
   web_ui: !include common/web_ui.yaml
   system: !include common/system.yaml
-  power: !include common/power.yaml
 
 # === Web Server ===
 # Web page groups: the core groups from common/system.yaml.
 web_server:
   log: true
-  sorting_groups:
-    # Device groups, placed between the core groups from common/system.yaml
-    # (Measurements 10, Controls 20, Settings 30, Device 40, Board I/O 45, Diagnostics 50).
-    - { id: alerts, name: "Alerts", sorting_weight: 15 }
 
 # === Time ===
 time:
@@ -155,74 +111,39 @@ time:
       - 0.pool.ntp.org
       - 1.pool.ntp.org
       - 2.pool.ntp.org
-    on_time_sync:
-      # Keep the RTC right whenever SNTP syncs.
-      - pcf8563.write_time: rtc_time
-  # Expansion board RTC: sets the clock at boot, so the display and the
-  # logic have the time even without Wi-Fi.
-  - platform: pcf8563
-    id: rtc_time
-    address: 0x51
-    i2c_id: bus_a
-    timezone: America/New_York
-    update_interval: never
 
 # === Global Variables ===
 globals:
+  - id: ac_state # Tracks whether the AC (or heater) is active.
+    type: bool
+    initial_value: 'false'
+  - id: fan_state # Tracks whether the fan is active.
+    type: bool
+    initial_value: 'false'
   - id: deadband_state  # Manages the deadband logic to prevent rapid toggling.
     type: bool
     initial_value: 'false'
-  - id: manual_deadband_state  # Tracks if manual deadband is active
+  - id: manual_deadband_state  # NEW: Tracks if manual deadband is active
     type: bool
     initial_value: 'false'
+  - id: power_state # Tracks whether power is active.
+    type: bool
+    initial_value: 'true'
   - id: freeze_recovery # Indicates if freeze recovery mode is active.
     type: bool
     initial_value: 'false'
-  - id: probe_fault_alerted # A probe fault beep has sounded (reset when all probes read again).
-    type: bool
-    initial_value: 'false'
-  - id: sensor_fault # Room or Fins probe has had no reading for probe_fault_ticks: heater and fans held off.
-    type: bool
-    initial_value: 'false'
-  - id: sensor_fault_count # Consecutive control ticks with no Room or Fins reading.
-    type: int
-    initial_value: '0'
-  - id: ext_fault_count # Consecutive control ticks with no Outside reading (alert only; fans just won't start).
-    type: int
-    initial_value: '0'
-  - id: ac_last_change # millis() of the last Heater (AC) relay change; 0 = boot, so min_ac_off_s applies after boot.
-    type: uint32_t
-    initial_value: '0'
+  - id: target # Target Temperature (setpoint).
+    type: float
+    initial_value: '34.0'
+  - id: hysteresis # Temperature hysteresis range to avoid frequent toggling.
+    type: float
+    initial_value: '1.0'
+  - id: margin # Safety margin to prevent fins from freezing.
+    type: float
+    initial_value: '4.0'
 
 # === Number Controls ===
 number:
-  # --- Alert settings ---
-  - platform: template
-    name: "Too Warm Margin"     # Room Too Warm: above Target + this for 30 min
-    id: too_warm_margin
-    unit_of_measurement: "°F"
-    icon: "mdi:thermometer-chevron-up"
-    optimistic: true
-    min_value: 2
-    max_value: 20
-    step: 1
-    initial_value: 5
-    restore_value: true
-    web_server:
-      sorting_group_id: common_settings
-  - platform: template
-    name: "Too Cold Limit"            # Room Too Cold: below this for 10 min
-    id: too_cold_limit
-    unit_of_measurement: "°F"
-    icon: "mdi:thermometer-chevron-down"
-    optimistic: true
-    min_value: 25
-    max_value: 40
-    step: 1
-    initial_value: 32
-    restore_value: true
-    web_server:
-      sorting_group_id: common_settings
   - platform: template
     name: "Target Temperature" # Target room temperature.
     id: target_temp
@@ -266,66 +187,161 @@ number:
 # === 1-Wire Sensors ===
 one_wire:
   - platform: gpio
-    pin: GPIO0          # D0, Grove A0/D0 port (4.7k pull-up to 3.3V)
+    pin: GPIO10
     id: dallas_1
 
 # === i2c Sensors ===
 i2c:
-  sda: GPIO22   # D4 (expansion board OLED and RTC, relay board)
-  scl: GPIO23   # D5
-  scan: true    # logs every address found at boot: expect 0x20 (relays), 0x3C (OLED), 0x51 (RTC)
+  sda: 9
+  scl: 7
+  scan: false
   id: bus_a
   frequency: 400kHz
 
-# === Relay Board ===
-# XL9535-K2V5: 4 relays driven by an XL9535 I2C I/O expander. Address
-# 0x20 = A0, A1 and A2 jumpers all to GND (0x20-0x27 selectable).
-# Relay A0 = expander pin 0 (Heater/AC), A1 = pin 1 (Outside Fans).
-xl9535:
-  - id: relay_board
-    i2c_id: bus_a
-    address: 0x20
-
-# === LED and Buzzer Outputs ===
-output:
-  - platform: gpio
-    id: onboard_led_out
-    pin:
-      number: GPIO15
-      inverted: true                 # XIAO user LED is active low
-      ignore_strapping_warning: true
-  - platform: ledc
-    id: buzzer_pwm
-    pin: GPIO21                      # D3 / A3, expansion board buzzer
-
-rtttl:
-  id: buzzer_rtttl
-  output: buzzer_pwm
-  gain: 60%
-
 # === LED Control ===
-# The XIAO's LED is single-colour: on while running, blinking when the
-# Power Switch is off.
 light:
-  - platform: binary
-    name: "Onboard LED"
-    id: onboard_led
-    output: onboard_led_out
-    icon: "mdi:led-on"
+  - platform: esp32_rmt_led_strip
+    channel_colors: GRB
+    chipset: WS2811
+    pin: 8
+    num_leds: 1
     restore_mode: ALWAYS_ON
-    effects:
-      - strobe:
-          name: "Blink"
-          colors:
-            - state: true
-              duration: 500ms
-            - state: false
-              duration: 500ms
+    name: "Onboard LED"
     web_server:
       sorting_group_id: common_device
+    id: onboard_led
+    icon: "mdi:led-strip"
+#  - platform: neopixelbus
+#    type: GRB
+#    variant: WS2811
+#    pin: GPIO08
+#    name: "Onboard LED"
+#    id: onboard_led
+#    icon: "mdi:led-strip"
+#    num_leds: 1
+#    restore_mode: ALWAYS_ON
+    on_turn_on:
+      then:
+        - light.control:
+            brightness: 25%
+            id: onboard_led
+            effect: Solid Green
+    effects:
+      - addressable_color_wipe:
+          name: "Solid Red"
+          colors:
+            - red: 100%
+              green: 0%
+              blue: 0%
+              num_leds: 1
+          reverse: false
+      - addressable_color_wipe:
+          name: "Solid Green"
+          colors:
+            - red: 0%
+              green: 100%
+              blue: 0%
+              num_leds: 1
+          reverse: false
+      - addressable_color_wipe:
+          name: "Solid Blue"
+          colors:
+            - red: 0%
+              green: 0%
+              blue: 100%
+              num_leds: 1
+          reverse: false
+      - addressable_color_wipe:
+          name: "Solid White"
+          colors:
+            - red: 100%
+              green: 100%
+              blue: 100%
+              num_leds: 1
+          reverse: false
+      - strobe:
+          name: "Blink Blue"
+          colors:
+            - state: True
+              red: 0%
+              green: 0%
+              blue: 100%
+              duration: 500ms
+            - state: False
+              duration: 500ms
+      - strobe:
+          name: "Blink Green"
+          colors:
+            - state: True
+              red: 0%
+              green: 100%
+              blue: 0%
+              duration: 500ms
+            - state: False
+              duration: 500ms
+      - strobe:
+          name: "Blink Red"
+          colors:
+            - state: True
+              red: 100%
+              green: 0%
+              blue: 0%
+              duration: 500ms
+            - state: False
+              duration: 500ms
+      - strobe:
+          name: "Blink White"
+          colors:
+            - state: True
+              red: 100%
+              green: 100%
+              blue: 100%
+              duration: 500ms
+            - state: False
+              duration: 500ms
+      - addressable_rainbow:
+          name: "Rainbow Effect"
+          speed: 10
+          width: 50
 
 # === Binary Sensors ===
 binary_sensor:
+  - platform: template
+    name: "AC State"
+    id: ac_state_value
+    icon: "mdi:earth"
+    lambda: |-
+      if (id(ac_state)) {
+        return true;      
+      } else {
+        return false;
+      }
+    web_server:
+      sorting_group_id: common_measurements
+  - platform: template
+    name: "FAN State"
+    id: fan_state_value
+    icon: "mdi:earth"
+    lambda: |-
+      if (id(fan_state)) {
+        return true;      
+      } else {
+        return false;
+      }
+    web_server:
+      sorting_group_id: common_measurements
+  - platform: template
+    name: "DEADBAND State"
+    id: deadband_state_value
+    icon: "mdi:earth"
+    lambda: |-
+      if (id(deadband_state)) {
+        return true;      
+      } else {
+        return false;
+      }
+    web_server:
+      sorting_group_id: common_measurements
   - platform: template
     name: "Freeze Recovery"
     id: freeze_recovery_value
@@ -338,135 +354,26 @@ binary_sensor:
       }
     web_server:
       sorting_group_id: common_measurements
-  # A temperature probe has had no reading for probe_fault_ticks (30 s). Room or
-  # Fins failing holds the heater and fans off; Outside failing stops the fans.
   - platform: template
-    name: "Sensor Fault"
-    id: sensor_fault_alert
-    device_class: problem
-    icon: "mdi:thermometer-alert"
+    name: "Power State"
+    id: power_state_value
+    icon: "mdi:earth"
+    internal: false
     lambda: |-
-      return id(sensor_fault) || id(ext_fault_count) >= ${probe_fault_ticks};
+      if (id(power_state)) {
+        return true;      
+      } else {
+        return false;
+      }
     web_server:
-      sorting_group_id: alerts
-  # The room has been above Target + Room Too Warm Margin for 30 minutes: door left
-  # open, or the AC cannot keep up. Clears 1 °F below that line.
+      sorting_group_id: common_measurements
   - platform: template
-    name: "Room Too Warm"
-    id: room_too_warm
-    device_class: problem
-    icon: "mdi:thermometer-high"
-    lambda: |-
-      if (!id(power_switch).state || id(sensor_fault)) return false;
-      float r = id(room_temp).state, lim = id(target_temp).state + id(too_warm_margin).state;
-      if (std::isnan(r) || std::isnan(lim)) return false;
-      return id(room_too_warm).state ? r > lim - 1.0f : r > lim;
-    filters:
-      - delayed_on: 30min
-    on_press:
-      - logger.log:
-          level: WARN
-          format: "Room too warm: %.1f °F (alert above %.1f °F)"
-          args: ['id(room_temp).state', 'id(target_temp).state + id(too_warm_margin).state']
-      - if:
-          condition:
-            switch.is_on: alert_sounds
-          then:
-            - rtttl.play:
-                id: buzzer_rtttl
-                rtttl: "warm:d=8,o=6,b=140:e,c,e,c"
+    name: "Manual Deadband"
+    id: manual_deadband_value
+    icon: "mdi:earth"
+    lambda: "return id(manual_deadband_state);"
     web_server:
-      sorting_group_id: alerts
-  # The room has been below Room Too Cold for 10 minutes: produce can freeze. The AC
-  # or its bias heater may be stuck on. Clears 1 °F above the setting.
-  - platform: template
-    name: "Room Too Cold"
-    id: room_too_cold
-    device_class: problem
-    icon: "mdi:snowflake-alert"
-    lambda: |-
-      if (!id(power_switch).state || id(sensor_fault)) return false;
-      float r = id(room_temp).state, lim = id(too_cold_limit).state;
-      if (std::isnan(r) || std::isnan(lim)) return false;
-      return id(room_too_cold).state ? r < lim + 1.0f : r < lim;
-    filters:
-      - delayed_on: 10min
-    on_press:
-      - logger.log:
-          level: WARN
-          format: "Room too cold: %.1f °F (alert below %.0f °F)"
-          args: ['id(room_temp).state', 'id(too_cold_limit).state']
-      - if:
-          condition:
-            switch.is_on: alert_sounds
-          then:
-            - rtttl.play:
-                id: buzzer_rtttl
-                rtttl: "cold:d=8,o=5,b=140:c,e,c,e"
-    web_server:
-      sorting_group_id: alerts
-  # The AC has been called for 15 minutes but the fins are not at least 5 °F colder
-  # than the room: the AC is not cooling (failed, iced over, or not getting power).
-  # Catches a failed AC long before the room warms up.
-  - platform: template
-    name: "AC Not Cooling"
-    id: ac_not_cooling
-    device_class: problem
-    icon: "mdi:air-conditioner"
-    lambda: |-
-      if (!id(power_switch).state || id(sensor_fault) || !id(heater).state) return false;
-      float r = id(room_temp).state, f = id(fins_temp).state;
-      if (std::isnan(r) || std::isnan(f)) return false;
-      return f > r - 5.0f;
-    filters:
-      - delayed_on: 15min
-    on_press:
-      - logger.log:
-          level: WARN
-          format: "AC not cooling: fins %.1f °F, room %.1f °F after 15 min of AC"
-          args: ['id(fins_temp).state', 'id(room_temp).state']
-      - if:
-          condition:
-            switch.is_on: alert_sounds
-          then:
-            - rtttl.play:
-                id: buzzer_rtttl
-                rtttl: "ac:d=4,o=5,b=100:c,p,c,p,c"
-    web_server:
-      sorting_group_id: alerts
-  # Expansion board user button (D1): short press wakes the display and
-  # shows the next page; hold 3 s to toggle the Power Switch.
-  - platform: gpio
-    name: "Board Button"
-    id: board_button
-    icon: "mdi:gesture-tap-button"
-    pin:
-      number: GPIO1
-      mode:
-        input: true
-        pullup: true
-      inverted: true
-    filters:
-      - delayed_on: 20ms
-      - delayed_off: 20ms
-    on_click:
-      - min_length: 20ms
-        max_length: 1s
-        then:
-          - switch.turn_on: oled_display_sw
-          - display.page.show_next: oled_display
-          - component.update: oled_display
-      - min_length: 3s
-        max_length: 10s
-        then:
-          - switch.toggle: power_switch
-          - if:
-              condition:
-                switch.is_on: alert_sounds
-              then:
-                - rtttl.play: "click:d=16,o=6,b=200:c"
-    web_server:
-      sorting_group_id: common_device
+      sorting_group_id: common_measurements
 
 # === Sensors ===
 sensor:
@@ -482,12 +389,18 @@ sensor:
     update_interval: 5s
     resolution: 9
     filters:
-      # Drop the DS18B20 85 °C power-on-reset value (a 1-Wire glitch), then convert °C to °F.
-      # A failed read (NaN) is passed through on purpose so the control loop can see a dead probe.
-      - lambda: |-
-          if (x == 85.0f) return {};
-          return x * (9.0f / 5.0f) + 32.0f;
+      - lambda: return x * (9.0/5.0) + 32.0; # Convert Celsius to Fahrenheit
+      - filter_out: nan
     unit_of_measurement: "°F"
+    on_value_range:
+      - above: 125
+        then:
+          - logger.log:
+              level: ERROR
+              format: "Sensor reading too high! Value: %.2f"
+              args: [x]
+          - delay: 30s
+          - logger.log: "Retrying sensor..."
     web_server:
       sorting_group_id: common_measurements
       sorting_weight: 1
@@ -503,12 +416,18 @@ sensor:
     update_interval: 5s
     resolution: 9
     filters:
-      # Drop the DS18B20 85 °C power-on-reset value (a 1-Wire glitch), then convert °C to °F.
-      # A failed read (NaN) is passed through on purpose so the control loop can see a dead probe.
-      - lambda: |-
-          if (x == 85.0f) return {};
-          return x * (9.0f / 5.0f) + 32.0f;
+      - lambda: return x * (9.0/5.0) + 32.0; # Convert Celsius to Fahrenheit
+      - filter_out: nan
     unit_of_measurement: "°F"
+    on_value_range:
+      - above: 125
+        then:
+          - logger.log:
+              level: ERROR
+              format: "Sensor reading too high! Value: %.2f"
+              args: [x]
+          - delay: 30s
+          - logger.log: "Retrying sensor..."
     web_server:
       sorting_group_id: common_measurements
       sorting_weight: 2
@@ -524,45 +443,89 @@ sensor:
     update_interval: 5s
     resolution: 9
     filters:
-      # Drop the DS18B20 85 °C power-on-reset value (a 1-Wire glitch), then convert °C to °F.
-      # A failed read (NaN) is passed through on purpose so the control loop can see a dead probe.
-      - lambda: |-
-          if (x == 85.0f) return {};
-          return x * (9.0f / 5.0f) + 32.0f;
+      - lambda: return x * (9.0/5.0) + 32.0; # Convert Celsius to Fahrenheit
+      - filter_out: nan
     unit_of_measurement: "°F"
+    on_value_range:
+      - above: 125
+        then:
+          - logger.log:
+              level: ERROR
+              format: "Sensor reading too high! Value: %.2f"
+              args: [x]
+          - delay: 30s
+          - logger.log: "Retrying sensor..."
     web_server:
       sorting_group_id: common_measurements
       sorting_weight: 3
 
+# == Other Sensors ==
+  - platform: template
+    name: "Target Temp"
+    id: target_temp_value
+    icon: "mdi:earth"
+    lambda: |-
+      return id(target_temp).state;
+    on_value:
+      then:
+        - globals.set:
+            id: target
+            value: !lambda 'return x;'
+    update_interval: 5s
+    unit_of_measurement: "°F"
+    accuracy_decimals: 0
+    web_server:
+      sorting_group_id: common_diagnostics
+  - platform: template
+    name: "Hysteresis"
+    id: hysteresis_range_value
+    icon: "mdi:earth"
+    lambda: |-
+      return id(hysteresis_range).state;
+    on_value:
+      then:
+        - globals.set:
+            id: hysteresis
+            value: !lambda 'return x;'
+    update_interval: 5s
+    unit_of_measurement: "°F"
+    accuracy_decimals: 1
+    web_server:
+      sorting_group_id: common_diagnostics
+  - platform: template
+    name: "Freeze Recovery Temp"
+    id: recovery_temp
+    icon: "mdi:earth"
+    lambda: |-
+      return 32.0 + id(safety_margin).state;
+    on_value:
+      then:
+        - globals.set:
+            id: margin
+            value: !lambda 'return x;'
+    update_interval: 5s
+    unit_of_measurement: "°F"
+    accuracy_decimals: 0
+    web_server:
+      sorting_group_id: common_diagnostics
 
 # === Switches ===
 switch:
   - platform: gpio
-    pin:
-      xl9535: relay_board
-      number: 0        # relay A0
-      mode: output
-      inverted: false  # set true if the relay clicks ON at boot (low-trigger board)
+    pin: GPIO04
     id: heater
     name: "Heater (AC)"
     icon: "mdi:radiator"
     restore_mode: ALWAYS_OFF
     interlock: [ext_fans]
-    # Timestamp every real change (control loop, interlock or manual) for the AC minimum run/rest times.
     on_turn_on:
-      - lambda: "id(ac_last_change) = millis();"
       - logger.log: "Heater (AC) Turned On!"
     on_turn_off:
-      - lambda: "id(ac_last_change) = millis();"
       - logger.log: "Heater (AC) Turned Off!"
     web_server:
       sorting_group_id: common_controls
   - platform: gpio
-    pin:
-      xl9535: relay_board
-      number: 1        # relay A1
-      mode: output
-      inverted: false  # keep the same as the heater relay
+    pin: GPIO05
     id: ext_fans
     name: "External Fans"
     icon: "mdi:fan"
@@ -587,16 +550,29 @@ switch:
     on_turn_off:
       - lambda: id(oled_display).turn_off();
   - platform: template
-    name: "Alert Sounds"
-    id: alert_sounds
-    icon: "mdi:volume-high"
-    optimistic: true
-    restore_mode: RESTORE_DEFAULT_ON
-    entity_category: config
+    name: " Power Switch"
+    id: power_switch
+    icon: "mdi:power"
+    optimistic: True
+    restore_mode: RESTORE_DEFAULT_OFF
+    turn_on_action:
+      - logger.log: "Power Turned On!"
+      - light.turn_on: 
+          id: onboard_led
+          brightness: 25%
+          effect: "Solid Green"
+      - switch.turn_on: oled_display_sw
+    turn_off_action:
+      - logger.log: "Power Turned Off!"
+      - light.turn_on:
+          id: onboard_led
+          brightness: 25%
+          effect: "Solid Red"
+      - switch.turn_off: oled_display_sw
     web_server:
       sorting_group_id: common_device
   - platform: template
-    name: "Manual Deadband"
+    name: "Enable Deadband (Manual)"
     id: deadband_enabled
     icon: "mdi:power"
     lambda: "return id(manual_deadband_state);"
@@ -611,118 +587,20 @@ switch:
     web_server:
       sorting_group_id: common_controls
 
-# === Buttons ===
-button:
-  - platform: template
-    name: "Test Alert Sound"
-    icon: "mdi:volume-source"
-    entity_category: config
-    on_press:
-      - rtttl.play: "test:d=8,o=6,b=140:c,e,g"
-    web_server:
-      sorting_group_id: common_device
-
-# === Thermostat (Home Assistant climate card) ===
-# A thermostat face on the existing controls: it runs no logic of its own.
-# Mode Cool/Off is the Power Switch, the setpoint is Target Temperature,
-# and the action shows what the control loop is doing (Cooling = AC,
-# Fan = outside-air fans, Idle, Off). All values are in °F.
-climate:
-  - platform: template
-    name: "Thermostat"
-    id: cooler_thermostat
-    icon: "mdi:snowflake-thermometer"
-    unit_of_measurement: "°F"
-    sensor: room_temp
-    supports_action: true
-    supported_modes:
-      - "OFF"
-      - COOL
-    optimistic: false
-    restore_mode: NO_RESTORE   # Power Switch and Target Temperature already restore
-    visual:
-      min_temperature: 34°F
-      max_temperature: 121°F
-      temperature_step:
-        target_temperature: 1
-        current_temperature: 0.1
-    set_mode_action:
-      - if:
-          condition:
-            lambda: "return x == climate::CLIMATE_MODE_OFF;"
-          then:
-            - switch.turn_off: power_switch
-          else:
-            - switch.turn_on: power_switch
-      - script.execute: publish_thermostat
-    set_target_temperature_action:
-      - number.set:
-          id: target_temp
-          value: !lambda "return roundf(x);"
-      - script.execute: publish_thermostat
-    web_server:
-      sorting_group_id: common_controls
-
 # === Scripts ===
 script:
-  # Power Switch (common/power.yaml). Off: the control loop holds the AC and
-  # fans off (it checks id(power_switch)), the OLED goes off and the LED blinks.
-  # On: the LED goes steady and the OLED comes back if it was on.
-  # power_saved bit 0 = OLED Display was on.
-  - id: power_off
-    then:
-      - lambda: |-
-          if (!id(power_saved_pending)) {
-            id(power_saved) = id(oled_display_sw).state ? 1 : 0;
-            id(power_saved_pending) = true;
-          }
-      - switch.turn_off: oled_display_sw
-      - light.turn_on:
-          id: onboard_led
-          effect: "Blink"
-  - id: power_on
-    then:
-      - light.turn_on:
-          id: onboard_led
-          effect: "None"
-      - lambda: |-
-          if (!id(power_saved_pending)) return;
-          id(power_saved_pending) = false;
-          if (id(power_saved) & 1) id(oled_display_sw).turn_on();
-  # Copy the Power Switch, Target Temperature and the relays into the Thermostat.
-  - id: publish_thermostat
-    mode: restart
-    then:
-      - climate.template.publish:
-          id: cooler_thermostat
-          mode: !lambda |-
-            return id(power_switch).state ? climate::CLIMATE_MODE_COOL : climate::CLIMATE_MODE_OFF;
-          target_temperature: !lambda "return id(target_temp).state;"
-          action: !lambda |-
-            if (!id(power_switch).state) return climate::CLIMATE_ACTION_OFF;
-            if (id(heater).state) return climate::CLIMATE_ACTION_COOLING;
-            if (id(ext_fans).state) return climate::CLIMATE_ACTION_FAN;
-            return climate::CLIMATE_ACTION_IDLE;
   - id: freeze_recovery_script
     mode: queued
     then:
       - lambda: |-
           id(freeze_recovery) = true;
           ESP_LOGW("freeze_recovery", "Starting freeze recovery process.");
-      - if:
-          condition:
-            switch.is_on: alert_sounds
-          then:
-            - rtttl.play: "freeze:d=8,o=6,b=140:c,p,c,p,c"
       - switch.turn_off: heater
       - switch.turn_off: ext_fans
       - delay: 60s
       - while:
           condition:
-            # Stay in recovery while the fins are cold or have no reading (NaN would end it early).
-            lambda: |-
-              float f = id(fins_temp).state;
-              return isnan(f) || f <= ${freeze_temp} + id(safety_margin).state;
+            lambda: "return id(fins_temp).state <= 32.0 + id(safety_margin).state;"
           then: # Logic to recover from fins freezing.
             - delay: 60s
       - lambda: |-
@@ -736,18 +614,16 @@ text_sensor:
     id: currently_running
     icon: "mdi:earth"
     lambda: |-
-      if (id(sensor_fault)) {
-        return {"Sensor Fault"};
-      } else if (id(manual_deadband_state)) {
+      if (id(manual_deadband_state)) {
         return {"Manual Deadband"};
-      } else if (id(freeze_recovery)) {
-        return {"Freeze Recovery"};
-      } else if (id(heater).state) {
+      } else if (id(ac_state)) {
         return {"AC"};
-      } else if (id(ext_fans).state) {
+      } else if (id(fan_state)) {
         return {"Fans"};
       } else if (id(deadband_state)) {
         return {"Deadband"};
+      } else if (id(freeze_recovery)) {
+        return {"Freeze Recovery"};
       } else {
         return {"Off"};
       }
@@ -756,18 +632,34 @@ text_sensor:
       sorting_group_id: common_measurements
   - platform: template
     name: " Room Status"
-    id: room_status
+    id: pressure_status
     icon: "mdi:earth"
     lambda: |-
-      // Where the room sits against the target band (target ± hysteresis).
-      const float room = id(room_temp).state;
-      if (id(sensor_fault)) return {"Sensor Fault"};
-      if (isnan(room)) return {"Unknown"};
-      const float target = id(target_temp).state;
-      const float hyst = id(hysteresis_range).state;
-      if (room > target + hyst) return {"Above Target"};
-      if (room <= target - hyst) return {"Below Target"};
-      return {"Ok"};
+      float upper_threshold = id(target) + id(hysteresis);
+      float lower_threshold = id(target) - id(hysteresis);
+      float outside_temp = id(ext_temp).state;
+      float cooler_temp = id(room_temp).state;
+      bool is_ac_active = id(ac_state);
+      bool is_fan_active = id(fan_state);
+      bool is_deadband_active = id(deadband_state);
+      bool is_freezing = id(fins_temp).state <= 32.0;
+      bool is_freeze_recovery_active = id(freeze_recovery);
+      bool is_power_on = id(power_state);
+      bool is_ext_temp_cooling = outside_temp <= (cooler_temp - 20);
+      bool is_room_above_upper = cooler_temp > upper_threshold;
+      bool is_room_below_lower = cooler_temp <= lower_threshold;
+
+      if (is_ext_temp_cooling && is_room_above_upper && !is_freeze_recovery_active) {
+        return {"Ok"};
+      } else if (is_deadband_active && !is_freezing && id(room_temp).state >= upper_threshold && !is_freeze_recovery_active) {
+        return {"Above Target"};
+      } else if (!is_freezing && !is_deadband_active && id(room_temp).state > id(target_temp).state && !is_freeze_recovery_active) {
+        return {"Above Target"};
+      } else if (is_room_below_lower) {
+        return {"Below Target"};
+      } else {
+        return {"Ok"};
+      }
     update_interval: 5s
     web_server:
       sorting_group_id: common_measurements
@@ -815,18 +707,16 @@ display:
         lambda: |-
           it.printf(it.get_width() / 2, 8, id(roboto_medium), TextAlign::TOP_CENTER, "Currently Running");
           std::string status_text;
-          if (id(sensor_fault)) {
-            status_text = "PROBE FAULT";
-          } else if (id(manual_deadband_state)) {
+          if (id(manual_deadband_state)) {
             status_text = "MANUAL DB";
-          } else if (id(freeze_recovery)) {
-            status_text = "FREEZE";
-          } else if (id(heater).state) {
+          } else if (id(ac_state)) {
             status_text = "AC";
-          } else if (id(ext_fans).state) {
+          } else if (id(fan_state)) {
             status_text = "FANS";
           } else if (id(deadband_state)) {
             status_text = "DEADBAND";
+          } else if (id(freeze_recovery)) {
+            status_text = "FREEZE";
           } else {
             status_text = "OFF";
           }
@@ -882,18 +772,6 @@ display:
 
 # === Main Logic ===
 interval:
-  # Probe fault alert: one beep pattern when any probe has had no reading
-  # for probe_fault_ticks (counted by the control loop), re-armed once all
-  # three read again.
-  - interval: 30s
-    then:
-      - lambda: |-
-          bool fault = id(sensor_fault) || id(ext_fault_count) >= ${probe_fault_ticks};
-          if (!fault) { id(probe_fault_alerted) = false; return; }
-          if (id(probe_fault_alerted)) return;
-          id(probe_fault_alerted) = true;
-          ESP_LOGW("probe", "A temperature probe has no reading.");
-          if (id(alert_sounds).state) id(buzzer_rtttl).play("fault:d=4,o=5,b=100:a,p,a,p,a");
   - interval: 10s
     then:
       - display.page.show_next: oled_display
@@ -901,156 +779,80 @@ interval:
   - interval: 5s
     then:
       - lambda: |-
-          // Control state machine. Priority (highest first):
-          //   1. Power off        -> heater and fans off
-          //   2. Probe fault      -> heater and fans off (Room or Fins no reading for ${probe_fault_ticks} ticks)
-          //   3. Manual deadband  -> heater and fans off
-          //   4. Freeze recovery  -> heater and fans off until fins > ${freeze_temp} + margin
-          //   5. Band control     -> cool with outside-air fans or the AC between the lower and upper thresholds
-          // Relay states are read live from the switches, so no decision uses a stale snapshot.
-          const uint32_t now = millis();
-          const float room = id(room_temp).state;
-          const float fins = id(fins_temp).state;
-          const float ext = id(ext_temp).state;
-          const float target = id(target_temp).state;
-          const float hyst = id(hysteresis_range).state;
-          const float upper = target + hyst;
-          const float lower = target - hyst;
+          float upper = id(target) + id(hysteresis);
+          float lower = id(target) - id(hysteresis);
+          float ext = id(ext_temp).state;
+          float room = id(room_temp).state;
+          float fins = id(fins_temp).state;
 
-          // Seconds since the Heater (AC) relay last changed.
-          auto ac_since_s = [&]() -> uint32_t { return (now - id(ac_last_change)) / 1000; };
+          bool ac = id(ac_state);
+          bool fan = id(fan_state);
+          bool deadband = id(deadband_state);
+          bool manual_deadband = id(manual_deadband_state);
+          bool recovery = id(freeze_recovery);
+          bool power = id(power_switch).state;
+          bool freezing = fins <= 32.0;
 
-          // Start the AC (bias-resistor relay) once it has rested min_ac_off_s; the interlock drops the fans.
-          auto ac_on = [&]() {
-            if (id(heater).state) return;
-            if (ac_since_s() < ${min_ac_off_s}) {
-              ESP_LOGD("logic", "AC start waiting: off %us of ${min_ac_off_s}s.", ac_since_s());
-              return;
+          bool ext_cooling = ext <= (room - 20);
+          bool above_upper = room > upper;
+          bool below_lower = room <= lower;
+          bool above_target = room > id(target_temp).state;
+
+          if (power) {
+            if (manual_deadband) {
+              ESP_LOGW("logic", "Manual deadband override active — forcing heater and fans OFF.");
+              id(heater).turn_off();
+              id(ac_state) = 0;
+              id(ext_fans).turn_off();
+              id(fan_state) = 0;
+            } else {
+              // Trigger freeze recovery if fins are frozen and recovery not already running
+              if (freezing && !recovery) {
+                ESP_LOGW("logic", "Fins frozen — triggering freeze recovery script.");
+                id(freeze_recovery_script).execute();
+              }
+
+              if (ext_cooling && above_upper && !recovery) {
+                if (ac) {
+                  ESP_LOGD("logic", "FANS are on; turning off heater.");
+                  id(heater).turn_off();
+                  id(ac_state) = 0;
+                }
+                id(ext_fans).turn_on();
+                id(fan_state) = 1;
+                ESP_LOGW("logic", "FANS are running.");
+              } else {
+                id(ext_fans).turn_off();
+                id(fan_state) = 0;
+              }
+
+              if (deadband && !freezing && room >= upper && !recovery && !fan) {
+                ESP_LOGW("logic", "Room above upper threshold; turning on heater (AC running). Deadband cleared.");
+                id(heater).turn_on();
+                id(ac_state) = 1;
+                id(deadband_state) = 0;
+              } else if (!freezing && !deadband && above_target && !recovery && !fan) {
+                ESP_LOGW("logic", "Room above target; keeping heater on (AC running).");
+                id(heater).turn_on();
+                id(ac_state) = 1;
+              } else if (below_lower) {
+                ESP_LOGW("logic", "Room below lower threshold; turning off heater and AC. Deadband entered.");
+                id(heater).turn_off();
+                id(ac_state) = 0;
+                id(deadband_state) = 1;
+                id(ext_fans).turn_off();
+                id(fan_state) = 0;
+              }
             }
-            ESP_LOGI("logic", "Starting AC (room %.1f°F).", room);
-            id(heater).turn_on();
-          };
-
-          // Stop the AC. A normal stop waits for min_ac_on_s; force (safety stops) is immediate.
-          // Returns true once the AC is off.
-          auto ac_off = [&](bool force) -> bool {
-            if (!id(heater).state) return true;
-            if (!force && ac_since_s() < ${min_ac_on_s}) {
-              ESP_LOGD("logic", "AC stop waiting: on %us of ${min_ac_on_s}s.", ac_since_s());
-              return false;
-            }
-            ESP_LOGI("logic", "Stopping AC (room %.1f°F).", room);
+            id(power_state) = 1;
+          } else {
+            ESP_LOGW("logic", "Power is off. System is not running.");
+            id(power_state) = 0;
             id(heater).turn_off();
-            return true;
-          };
-
-          auto fans_on = [&]() {
-            if (id(ext_fans).state) return;
-            ESP_LOGI("logic", "Starting outside-air fans (room %.1f°F, outside %.1f°F).", room, ext);
-            id(ext_fans).turn_on();
-          };
-
-          auto fans_off = [&]() {
-            if (!id(ext_fans).state) return;
-            ESP_LOGI("logic", "Stopping outside-air fans (room %.1f°F, outside %.1f°F).", room, ext);
+            id(ac_state) = 0;
+            id(deadband_state) = 0;
+            id(manual_deadband_state) = 0;
             id(ext_fans).turn_off();
-          };
-
-          auto all_off = [&]() {
-            fans_off();
-            ac_off(true);
-          };
-
-          // Probe health is counted every tick, even when switched off, so the alert and display stay right.
-          const bool bad_read = isnan(room) || isnan(fins);
-          if (bad_read) {
-            if (id(sensor_fault_count) < 1000) id(sensor_fault_count) += 1;
-          } else {
-            id(sensor_fault_count) = 0;
+            id(fan_state) = 0;
           }
-          if (isnan(ext)) {
-            if (id(ext_fault_count) < 1000) id(ext_fault_count) += 1;
-          } else {
-            id(ext_fault_count) = 0;
-          }
-          const bool fault = id(sensor_fault_count) >= ${probe_fault_ticks};
-          if (fault != id(sensor_fault)) {
-            if (fault) {
-              ESP_LOGE("logic", "Probe fault: Room=%.1f Fins=%.1f. Heater and fans held OFF.", room, fins);
-            } else {
-              ESP_LOGW("logic", "Probe fault cleared; resuming control.");
-            }
-            id(sensor_fault) = fault;
-          }
-
-          // 1. Power off
-          if (!id(power_switch).state) {
-            all_off();
-            id(deadband_state) = false;
-            id(manual_deadband_state) = false;
-            return;
-          }
-
-          // 2. Probe fault. A single missed reading holds the current state; a sustained one fails safe.
-          if (fault) {
-            all_off();
-            return;
-          }
-          if (bad_read) return;
-
-          // 3. Manual deadband
-          if (id(manual_deadband_state)) {
-            all_off();
-            return;
-          }
-
-          // 4. Freeze protection (the script clears freeze_recovery once the fins warm up)
-          if (fins <= ${freeze_temp} && !id(freeze_recovery)) {
-            ESP_LOGW("logic", "Fins at %.1f°F: starting freeze recovery.", fins);
-            id(freeze_recovery_script).execute();
-          }
-          if (id(freeze_recovery)) {
-            all_off();
-            return;
-          }
-
-          // 5. Band control
-          const bool have_ext = !isnan(ext);
-          const bool fans_can_start = have_ext && ext <= room - ${fan_start_delta};
-          const bool fans_can_continue = have_ext && ext <= room - ${fan_stop_delta};
-
-          // Deadband: stay idle until the room climbs back to the upper threshold.
-          if (id(deadband_state)) {
-            if (room < upper) return;
-            ESP_LOGI("logic", "Room %.1f°F reached upper threshold %.1f°F; leaving deadband.", room, upper);
-            id(deadband_state) = false;
-          }
-
-          const bool ac = id(heater).state;
-          const bool fan = id(ext_fans).state;
-
-          if (room <= lower) {
-            // Satisfied: stop cooling and enter deadband (after the AC minimum run time, if it is running).
-            fans_off();
-            if (ac_off(false)) {
-              ESP_LOGI("logic", "Room %.1f°F at lower threshold %.1f°F; entering deadband.", room, lower);
-              id(deadband_state) = true;
-            }
-          } else if (fan) {
-            // Fans cool down to the lower threshold while the outside air stays cold enough.
-            if (!fans_can_continue) {
-              fans_off();
-              if (room > target) ac_on();
-            }
-          } else if (ac) {
-            // Hand over from the AC to free outside-air cooling when the room is high and it is cold outside.
-            if (fans_can_start && room > upper && ac_off(false)) fans_on();
-          } else if (room > target) {
-            // Idle and warm: free outside-air cooling if it is cold enough, otherwise the AC.
-            if (fans_can_start) {
-              fans_on();
-            } else {
-              ac_on();
-            }
-          }
-      - script.execute: publish_thermostat
+      - logger.log: "5s interval logic executed"  # optional, helpful for debugging

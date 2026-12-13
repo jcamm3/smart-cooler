@@ -1,92 +1,65 @@
 # Cooler Monitor
 
-Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Three DS18B20 probes (room, fins, outside) drive the control logic, with freeze recovery, a manual deadband, an OLED status display, alert sounds and a status LED. Runs on a Seeed Studio XIAO ESP32-C6 on the Expansion Board Base for XIAO.
+Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Three DS18B20 probes (room, fins, outside) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
-**Version 2.7.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
+**Version 1.4.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
 
 ## Features
 
 - **3× DS18B20** Dallas 1-Wire digital temperature sensors (Room, Fins, Outside)
 - **SSD1306 OLED** 128×64 display with 8 rotating status pages
-- **SNTP** time sync (America/New_York), kept in the expansion board's **PCF8563 RTC** so the clock and logic have the time without Wi-Fi
+- **SNTP** time sync (America/New_York)
 - **Built-in web interface** (v3) with grouped, sortable controls
 - **Home Assistant API** integration with encrypted connection
-- **Thermostat entity** for Home Assistant's thermostat card: Cool/Off switches the Power Switch, the setpoint is Target Temperature (34–121 °F), and the action shows Cooling (AC), Fan (outside-air fans), Idle or Off. It runs no logic of its own; the control loop below does the work.
 - **Heater + External Fan** relay control with interlock
 - **Freeze Recovery** mode — pauses cooling when fins ≤ 32 °F until fins warm above recovery threshold
 - **Manual Deadband** switch — forces heater and fans off for scheduled/manual override
-- **Compressor protection** — the AC runs at least 2 minutes and rests at least 3 minutes between runs, including after a reboot or power cut
-- **Outside-air fan hysteresis** — fans start when outside is 20 °F colder than the room and keep going while it stays 15 °F colder, so fans and AC don't keep swapping
 - **Runtime-configurable** target temperature, hysteresis range, and freeze-recovery margin
-- **Status LED** (the XIAO's user LED): on while running, blinking when the Power Switch is off
-- **Alerts** for Home Assistant: **Room Too Warm** (above target + a margin for 30 min), **Room Too Cold** (below a floor for 10 min), **AC Not Cooling** (AC called 15 min but the fins aren't colder than the room) and **Sensor Fault** in the Alerts group, with their limits in Settings
-- **Alert sounds** on the expansion board's buzzer: each alert, freeze recovery starting, a temperature probe with no reading for 30 s; **Alert Sounds** switch to mute, **Test Alert Sound** button
-- **Board button**: short press wakes the display and shows the next page; hold 3 s to toggle the Power Switch
-- **Probe-fault fail-safe** — if the Room or Fins probe has no reading for 30 s, the heater and fans are held off and Currently Running shows **Sensor Fault**. A single missed reading is ignored, and the DS18B20's 85 °C power-on glitch value is discarded.
+- **Onboard NeoPixel LED** status: Solid Green (on), Solid Red (off), Blink Blue (fans running), etc.
+- **Safe boot** — relays disabled on boot if room sensor reads NaN
 - **Encrypted OTA updates** and a password-protected web UI
 
 ## Hardware
 
 | Component | Details |
 |---|---|
-| Microcontroller | Seeed Studio XIAO ESP32-C6 (built-in antenna) |
-| Carrier | Seeed Studio Expansion Board Base for XIAO: SSD1306 OLED 128×64, PCF8563 RTC, passive buzzer, user button |
-| Temperature Sensors | DS18B20 Dallas 1-Wire × 3 (Room, Fins, Outside), 4.7 kΩ pull-up to 3.3 V |
-| Relay Board | XL9535-K2V5 4-channel I2C relay board (5 V, 10 A contacts), I2C address 0x20: relay A0 = Heater (AC), A1 = External Fans, A2/A3 spare |
+| Microcontroller | ESP32-C3-DevKitM-1 |
+| Temperature Sensors | DS18B20 Dallas 1-Wire × 3 (Room, Fins, Outside) |
+| Display | SSD1306 OLED 128×64 (I2C) |
+| Relay Board | 2-Channel GPIO relay (Heater AC + External Fans) |
+| Status LED | Onboard WS2811 NeoPixel (GPIO8) |
 | AC Sensor Bias Resistors | 2× 10Ω 5W Axial Ceramic Cement resistors wired in parallel (5Ω / 5W combined), powered by 5V DC, switched by the Heater (AC) Relay |
 
 ## Wiring
 
-| Signal | XIAO pin | GPIO | Where on the expansion board |
-|---|---|---|---|
-| 1-Wire Bus (DS18B20) | D0 | GPIO0 | Grove A0/D0 port |
-| User button | D1 | GPIO1 | on board |
-| Buzzer | D3 (A3) | GPIO21 | on board |
-| I2C SDA / SCL (OLED, RTC, relay board) | D4 / D5 | GPIO22 / GPIO23 | on board; relay board on a Grove IIC port's SDA-4 / SCL-5 pins |
-| Status LED | — | GPIO15 | on the XIAO |
-
-Fit a CR1220 coin cell in the expansion board so the RTC keeps time through power cuts.
-
-### Relay board
-
-| Relay board | Expansion board |
+| Signal | GPIO |
 |---|---|
-| SDA | SDA-4 (Grove IIC port) |
-| SCL | SCL-5 (Grove IIC port) |
-| GND | GND |
-| VCC (5 V) | 5V on the right-hand header |
-
-- Use the PH2.0-to-Dupont lead that comes with the relay board. Its 4-pin connector is the same size as a Grove connector, but the pins are in a different order, so a Grove cable would cross the wires.
-- **Check the I2C voltage before connecting it.** Power the relay board from 5 V alone and measure SDA to GND. At about 3.3 V or less it is safe to connect. At about 5 V, its pull-ups would put 5 V on the XIAO, OLED and RTC: run the relay board's logic side from 3.3 V with the relays on their own 5 V (if the board has a separate input), or fit an I2C level shifter.
-- The A0, A1 and A2 address jumpers set the I2C address (all to GND = 0x20). If you change them, change `address:` under `xl9535:` to match. The boot log lists every I2C address found.
-- At first power-up, with the AC and fans disconnected, check that both relays are off and that each one clicks for its own switch. If both relays are on at boot, the board is low-trigger: set `inverted: true` on both relay pins.
+| Heater (AC) Relay | GPIO04 |
+| External Fans Relay | GPIO05 |
+| I2C SCL (OLED) | GPIO07 |
+| I2C SDA (OLED) | GPIO09 |
+| NeoPixel (Onboard LED) | GPIO08 |
+| 1-Wire Bus (DS18B20) | GPIO10 |
 
 ## Getting Started
 
 1. Copy `cooler-monitor.yaml` into your ESPHome config folder (`/config/esphome/` on Home Assistant), and the shared files from [esphome-common](https://github.com/jcamm3/esphome-common) into its `common/` folder (once per Home Assistant). Fonts are downloaded from Google Fonts when it compiles.
 2. Add the keys from [`secrets.example.yaml`](secrets.example.yaml) to that Home Assistant's `secrets.yaml`.
 3. Install from the ESPHome dashboard (USB the first time, then over the air).
-
-   **Upgrading from the ESP32-C3 build (1.x):** the XIAO is a new board, so flash it over USB and adopt it in Home Assistant as a new device. Its entities come back with the same names; remove the old Cooler Monitor device, which stays unavailable.
 4. Open `http://<device-ip>` (digest login with `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Cooler Fallback Hotspot**.
 5. Update the DS18B20 addresses in `cooler-monitor.yaml` to match your sensors (see **Sensor Addresses**).
 
 ## Control Logic
 
-The main interval (5 s) runs a state machine. Higher items win:
+The main interval (5 s) evaluates these conditions in order:
 
-1. **Power off** → heater and fans off; deadband and manual deadband cleared.
-2. **Probe fault** (Room or Fins with no reading for 30 s) → heater and fans off until the probe reads again.
-3. **Manual Deadband** → heater and fans off.
-4. **Freeze Recovery** (fins ≤ 32 °F) → heater and fans off for at least 60 s, then until the fins read above `32 + margin`.
-5. **Band control** around `target ± hysteresis`:
-   - **Deadband:** idle until the room reaches the upper threshold.
-   - **Room at or below the lower threshold:** stop cooling and enter deadband.
-   - **Idle and room above target:** start the outside-air fans if outside ≤ room − 20 °F, otherwise the AC.
-   - **Fans running:** keep running down to the lower threshold while outside ≤ room − 15 °F; otherwise switch to the AC.
-   - **AC running:** hand over to the fans when the room is above the upper threshold and outside ≤ room − 20 °F.
-
-The AC (bias-resistor relay) always gets its minimum run time (120 s) and rest time (180 s), except for safety stops (power off, probe fault, manual deadband, freeze recovery), which turn it off at once. The 180 s rest also applies after every boot. The tunables are in the `substitutions:` block at the top of `cooler-monitor.yaml`.
+1. **Power off** → all relays off, all state flags cleared.
+2. **Manual Deadband active** → heater and fans forced off regardless of temperature.
+3. **Fins ≤ 32 °F and recovery not already running** → trigger Freeze Recovery script (heater + fans off for 60 s, then wait until fins > `32 + margin` before resuming normal control).
+4. **External cooling available** (`outside ≤ room − 20 °F`) and room above upper threshold → fans on, heater off.
+5. **Deadband active** and room ≥ upper threshold and fans not running → exit deadband, turn heater on.
+6. **Room above target** (no deadband, no freeze recovery, fans not running) → heater on.
+7. **Room at or below lower threshold** → heater off, enter deadband.
 
 ## Settings
 
@@ -103,7 +76,7 @@ The display cycles through 8 pages every 10 seconds:
 | Page | Content |
 |---|---|
 | 1 | Clock + Room Temp + Target Temp |
-| 2 | Currently Running (PROBE FAULT / MANUAL DB / FREEZE / AC / FANS / DEADBAND / OFF) |
+| 2 | Currently Running (AC / FANS / DEADBAND / FREEZE / OFF / MANUAL DB) |
 | 3 | Target Temperature |
 | 4 | Room Temperature |
 | 5 | Fins Temperature |
