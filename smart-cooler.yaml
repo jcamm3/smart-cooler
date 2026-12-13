@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.9.0
+#  Version:           1.10.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-13
 #**************************************************************
@@ -60,7 +60,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.9.0"
+    version: "1.10.0"
 
 # === Hardware Details ===
 esp32:
@@ -593,8 +593,20 @@ script:
           id(freeze_recovery) = false;
           ESP_LOGI("freeze_recovery", "Recovery process complete.");
 
+# === Diagnostics: why the board last restarted ===
+# After an over-the-air install that rolls back, Reset Reason on the old
+# firmware shows why the new build reset (panic, watchdog, brownout...).
+debug:
+  update_interval: 60s
+
 # === Text Sensors ===
 text_sensor:
+  - platform: debug
+    reset_reason:
+      name: "Reset Reason"
+      icon: "mdi:restart-alert"
+      web_server:
+        sorting_group_id: common_diagnostics
   - platform: template
     name: " Currently Running"
     id: currently_running

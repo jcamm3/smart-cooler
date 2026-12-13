@@ -2,6 +2,13 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.10.0 — 2026-12-13
+
+First step in bringing Smart Cooler forward one change at a time, after v1.7.0 and v1.8.0 wouldn't run on the ESP32-C3. Each step is installed over the air, so a build that resets rolls back by itself.
+
+### Added
+- **Reset Reason** (Diagnostics), from ESPHome's debug component: why the board last restarted. After an install rolls back, it shows why the new build reset.
+
 ## v1.9.0 — 2026-12-13
 
 ### Removed
