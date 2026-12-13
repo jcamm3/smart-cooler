@@ -2,6 +2,14 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.9.0 — 2026-12-13
+
+### Removed
+- **Test Mode, the AC rest guard and AC Rest Remaining** (v1.7.0 and v1.8.0). Those builds reset within a minute of starting on the ESP32-C3-DevKitM-1, so each over-the-air install rolled back, and a USB install left the board unable to boot. The cause wasn't found. The firmware is back to v1.6.0's code: the control fixes from cooler-monitor v2.2.0 stay. cooler-monitor keeps Test Mode.
+
+### Upgrading
+- If the board is stuck restarting, install over USB (ESPHome: Install, Manual download, Factory format, then web.esphome.io).
+
 ## v1.8.0 — 2026-12-13
 
 ### Added

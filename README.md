@@ -4,7 +4,7 @@
 
 Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Three DS18B20 probes (room, fins, outside) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
-**Version 1.8.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
+**Version 1.9.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
 
 ## Features
 
@@ -69,29 +69,6 @@ The main interval (5 s) runs a state machine. Higher items win:
    - **AC running:** hand over to the fans when the room is above the upper threshold and outside ≤ room − 20 °F.
 
 The AC (bias-resistor relay) always gets its minimum run time (120 s) and rest time (180 s), except for safety stops (power off, probe fault, manual deadband, freeze recovery), which turn it off at once. The 180 s rest also applies after every boot. The tunables are in the `substitutions:` block at the top of `smart-cooler.yaml`.
-
-## Test Mode
-
-The **Test** card (from esphome-common's `test_mode.yaml`) is for bench tests. **Test Mode** has three settings:
-
-| Setting | What happens |
-|---|---|
-| **Off** | Normal control. |
-| **Manual Relays** | The control loop leaves Heater (AC) and External Fans alone, so you switch them by hand. |
-| **Simulated Readings** | The control loop runs as normal, on **Simulated Room**, **Simulated Fins** and **Simulated Outside** instead of the probes. The OLED, Room Status and freeze recovery use the simulated values too. It works with the probes unplugged. |
-
-- Every change of Test Mode, including back to Off, starts with both relays off and no deadband. Test Mode is **Off after every reboot** and turns itself **Off after 30 minutes**.
-- While Test Mode is on, Currently Running starts with **Test:** and the OLED's second page shows **Test Mode** or **Simulated**. The LED blinks blue while Test Mode is on, then goes back to green (Power on) or red (Power off).
-- Still active in Manual Relays: the interlock (the AC and fans are never on together), freeze protection (the AC turns off if the fins reach 32 °F) and the **AC rest guard**. Not active: probe faults, so you can test with probes unplugged.
-- **AC rest guard (always on):** a Heater (AC) turn-on before the AC has rested 3 minutes is turned straight back off and logged, whoever asked for it. **AC Rest Remaining** on the Test card counts down the seconds until the AC may start (0 = it may start now). Entering or leaving Test Mode turns the AC off if it was running, which starts a new rest.
-
-Test buttons:
-
-- **Relay Click Test** (Manual Relays only) pulses the Heater (AC) relay, then the External Fans relay, 2 s each. Disconnect the AC and fans first. The 2 s AC pulse is let through the rest guard.
-- **Show All LED Colours** shows each LED colour and blink for 2 s, then goes back to the normal LED.
-- **Show All Display Pages** shows each OLED page for 2 s.
-
-Example bench test in Simulated Readings: set Simulated Room to 40 and Simulated Outside to 70, and the AC starts (after its 3-minute rest); set Simulated Outside to 15, and the fans take over; set Simulated Fins to 30, and freeze recovery starts.
 
 ## Settings
 
