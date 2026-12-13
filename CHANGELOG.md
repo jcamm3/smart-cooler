@@ -2,6 +2,20 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.7.0 — 2026-12-13
+
+### Added
+- **Test Mode** (esphome-common v2.7.0 `test_mode.yaml`) and a **Test** card:
+  - **Manual Relays:** the control loop lets go of Heater (AC) and External Fans so you can switch them by hand. The interlock, freeze protection (AC off at fins ≤ 32 °F) and the AC rest guard stay on; probe faults don't stop a test.
+  - **Simulated Readings:** the control loop runs on new **Simulated Room**, **Simulated Fins** and **Simulated Outside** numbers instead of the probes. The OLED, Room Status and freeze recovery follow the simulated values, and it works with the probes unplugged.
+  - Off at every boot and after 30 minutes. Each change starts from both relays off and no deadband. The LED blinks blue while Test Mode is on. **Test Mode On** is with the Measurements.
+  - Currently Running starts with **Test:**, and the OLED's second page shows **Test Mode** or **Simulated**.
+- Test buttons: **Relay Click Test** (Manual Relays only: each relay for 2 s), **Show All LED Colours** and **Show All Display Pages**. The display stops rotating while it steps through the pages.
+- **AC rest guard:** a Heater (AC) turn-on before the AC has rested `min_ac_off_s` (3 min) is turned straight back off and logged, from any source. A refused try doesn't restart the rest time. The control loop already waited, so this only catches manual switching.
+
+### Upgrading
+- Copy esphome-common v2.7.0's `test_mode.yaml` into each Home Assistant's `common/` folder first. The deploy script now includes it.
+
 ## v1.6.0 — 2026-12-13
 
 Brings over the control fixes from cooler-monitor v2.2.0. The ESP32-C3 pins, OLED and LED are unchanged.
