@@ -2,6 +2,14 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.8.0 — 2026-12-13
+
+### Added
+- **AC Rest Remaining** (Test card, under Test Mode): seconds until the AC may start again after its 3-minute rest, updated every 2 s; 0 when it may start now or is running. A Heater (AC) turn-on before it reaches 0 is refused by the AC rest guard.
+
+### Fixed
+- README: changing Test Mode only restarts the AC's rest when the AC was running.
+
 ## v1.7.0 — 2026-12-13
 
 ### Added

@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.7.0
+#  Version:           1.8.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-13
 #**************************************************************
@@ -60,7 +60,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.7.0"
+    version: "1.8.0"
 
 # === Hardware Details ===
 esp32:
@@ -449,6 +449,22 @@ binary_sensor:
 
 # === Sensors ===
 sensor:
+  # Test card: seconds until the AC may start again (its min_ac_off_s rest);
+  # 0 when it may start now or is running. A Heater (AC) turn-on before 0 is refused.
+  - platform: template
+    name: "AC Rest Remaining"
+    id: ac_rest_remaining
+    unit_of_measurement: "s"
+    icon: "mdi:timer-sand"
+    accuracy_decimals: 0
+    update_interval: 2s
+    lambda: |-
+      if (id(heater).state) return 0;
+      const uint32_t rested_s = (millis() - id(ac_last_change)) / 1000;
+      return rested_s >= ${min_ac_off_s} ? 0 : ${min_ac_off_s} - (int) rested_s;
+    web_server:
+      sorting_group_id: test
+      sorting_weight: 1
   - platform: dallas_temp
     address: 0x690417a1115aff28 # ROOM_SENSOR
     one_wire_id: dallas_1
