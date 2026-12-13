@@ -2,6 +2,35 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.6.0 — 2026-12-13
+
+Brings over the control fixes from cooler-monitor v2.2.0. The ESP32-C3 pins, OLED and LED are unchanged.
+
+### Fixed
+- **Fan/AC relay glitch:** the control loop read the fan relay once at the start of each 5 s check. On the check where the fans started, the AC was turned on in the same pass and the interlock shut the fans straight off. The loop now reads the relays live and decides one mode per check.
+- **Dead probes went unnoticed:** `filter_out: nan` kept a failed probe's last good value, so control ran on a stale reading. Failed reads now pass through. After 30 s with no Room or Fins reading, the heater and fans are held off, the new **Sensor Fault** entity turns on, and Currently Running, Room Status and the OLED show the fault. A single missed reading holds the current state. An Outside probe with no reading turns Sensor Fault on but doesn't stop control; the fans just won't start.
+- The DS18B20 85 °C power-on-reset value is discarded instead of being used.
+- Freeze recovery no longer ends early when the fins probe has no reading.
+- Currently Running and the OLED show Freeze Recovery ahead of AC, Fans and Deadband (it was hidden behind Deadband).
+- The AC State, FAN State and Power State entities always match the real relays.
+
+### Added
+- **Compressor protection:** the AC runs at least 120 s before a normal stop and rests at least 180 s before restarting, including after every boot. Safety stops are immediate.
+- **Outside-air fan hysteresis:** fans start at outside ≤ room − 20 °F and keep running while outside ≤ room − 15 °F. Fans now cool down to the lower threshold (into deadband) instead of stopping at the upper threshold and handing over to the AC.
+- **Sensor Fault** binary sensor (device class problem), for Home Assistant alerts.
+- `substitutions:` block with the control tunables (freeze temperature, AC minimum run and rest times, fan deltas, probe-fault delay).
+
+### Removed
+- The boot check for a missing room reading (it ran before the first reading, and the relays already start off) and the "reading above 125 °F" handlers (they only logged).
+- The `target`, `hysteresis` and `margin` globals; the loop reads the settings directly.
+
+### Changed
+- Room Status is now Above Target / Ok / Below Target against the `target ± hysteresis` band, plus Sensor Fault and Unknown. Its id changed from `pressure_status` to `room_status`; the entity name is unchanged.
+- The control loop logs only when something changes.
+
+### Upgrading
+- Flash over the air. Expect the AC to wait 3 minutes after the restart before it starts.
+
 ## v1.5.0 — 2026-12-13
 
 ### Changed
