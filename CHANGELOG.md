@@ -1,6 +1,17 @@
 # Changelog
 
-All notable changes to the Cooler Monitor. The version matches `project: version` in the YAML.
+All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
+
+## v1.5.0 — 2026-12-13
+
+### Changed
+- **New project: Smart Cooler.** This repo started as a copy of [cooler-monitor](https://github.com/jcamm3/cooler-monitor), with its history, and was reverted to cooler-monitor v1.4.0, the last ESP32-C3-DevKitM-1 build. The control logic, hardware and pins are unchanged from v1.4.0. Entries below this one are cooler-monitor's history.
+- Renamed so it can run beside cooler-monitor on the same Home Assistant: the device name is `smart-cooler` ("Smart Cooler"), the config file is `smart-cooler.yaml`, the API key secret is `smart_cooler__encryption_key`, and the fallback hotspot is **Smart Cooler Fallback Hotspot**.
+
+### Upgrading
+- Add `smart_cooler__encryption_key` (a new key, not cooler-monitor's) to the Home Assistant's `secrets.yaml`; the other secrets are shared.
+- Flash over USB the first time. Firmware from before v1.3 used a different OTA password, so an over-the-air update won't be accepted.
+- Adopt it in Home Assistant as a new device, **Smart Cooler**.
 
 ## v1.4.0 — 2026-12-11
 

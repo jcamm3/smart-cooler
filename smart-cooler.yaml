@@ -1,9 +1,9 @@
 #**************************************************************
-#  Project:           Cooler Monitor
+#  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.3.4
+#  Version:           1.5.0
 #  Author:            John Camm
-#  Last Updated:      2026-12-08
+#  Last Updated:      2026-12-13
 #**************************************************************
 #  DESCRIPTION
 #    Controls temperature in a cold storage room using a heater
@@ -46,12 +46,12 @@
 
 # === ESPHome Core Configuration ===
 esphome:
-  name: "cooler-monitor"
-  friendly_name: "Cooler Monitor"
+  name: "smart-cooler"
+  friendly_name: "Smart Cooler"
   comment: "ui:cold Cooler controller"
   project:
-    name: "jcamm3.cooler-monitor"
-    version: "1.4.0"
+    name: "jcamm3.smart-cooler"
+    version: "1.5.0"
   on_boot:
     priority: -100
     then:
@@ -76,7 +76,7 @@ logger:
 # === Home Assistant API and OTA ===
 api:
   encryption:
-    key: !secret cooler_monitor__encryption_key
+    key: !secret smart_cooler__encryption_key
 
 ota:
   - platform: esphome
@@ -88,7 +88,7 @@ wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
   ap:
-    ssid: "Cooler Fallback Hotspot"
+    ssid: "Smart Cooler Fallback Hotspot"
     password: !secret wifi_ap_password
 
 captive_portal:

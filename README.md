@@ -1,4 +1,6 @@
-# Cooler Monitor
+# Smart Cooler
+
+> Smart Cooler is the original ESP32-C3-DevKitM-1 build of [cooler-monitor](https://github.com/jcamm3/cooler-monitor), kept as its own device. It started as a copy of cooler-monitor at v1.4.0, the last ESP32-C3 version. cooler-monitor carries on with the XIAO ESP32-C6 build. Both can run on the same Home Assistant.
 
 Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Three DS18B20 probes (room, fins, outside) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
@@ -43,11 +45,11 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 
 ## Getting Started
 
-1. Copy `cooler-monitor.yaml` into your ESPHome config folder (`/config/esphome/` on Home Assistant), and the shared files from [esphome-common](https://github.com/jcamm3/esphome-common) into its `common/` folder (once per Home Assistant). Fonts are downloaded from Google Fonts when it compiles.
+1. Copy `smart-cooler.yaml` into your ESPHome config folder (`/config/esphome/` on Home Assistant), and the shared files from [esphome-common](https://github.com/jcamm3/esphome-common) into its `common/` folder (once per Home Assistant). Fonts are downloaded from Google Fonts when it compiles.
 2. Add the keys from [`secrets.example.yaml`](secrets.example.yaml) to that Home Assistant's `secrets.yaml`.
 3. Install from the ESPHome dashboard (USB the first time, then over the air).
-4. Open `http://<device-ip>` (digest login with `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Cooler Fallback Hotspot**.
-5. Update the DS18B20 addresses in `cooler-monitor.yaml` to match your sensors (see **Sensor Addresses**).
+4. Open `http://<device-ip>` (digest login with `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Smart Cooler Fallback Hotspot**.
+5. Update the DS18B20 addresses in `smart-cooler.yaml` to match your sensors (see **Sensor Addresses**).
 
 ## Control Logic
 
@@ -97,7 +99,7 @@ The two 10Ω 5W ceramic cement resistors are wired in parallel (5Ω combined) an
 
 ## Sensor Addresses (DS18B20)
 
-Update these in `cooler-monitor.yaml` to match your physical sensors:
+Update these in `smart-cooler.yaml` to match your physical sensors:
 
 | Sensor | 1-Wire Address |
 |---|---|
@@ -109,7 +111,7 @@ Update these in `cooler-monitor.yaml` to match your physical sensors:
 
 The device keeps its own API key, so the move needs no re-keying:
 
-1. Copy `cooler-monitor.yaml` to the new Home Assistant's ESPHome folder, and copy the `cooler_monitor__encryption_key` line from the old Home Assistant's `secrets.yaml` to the new Home Assistant's.
+1. Copy `smart-cooler.yaml` to the new Home Assistant's ESPHome folder, and copy the `smart_cooler__encryption_key` line from the old Home Assistant's `secrets.yaml` to the new Home Assistant's.
 2. Install from the new Home Assistant's ESPHome dashboard and adopt the device in the new Home Assistant, using the same key.
 3. Remove the device from the old Home Assistant and ESPHome dashboard.
 
