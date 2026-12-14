@@ -92,7 +92,6 @@ If a new version doesn't start properly, the board goes back to the version it w
 | The room stays warm and **AC Not Cooling** is on | The AC has been on for 15 minutes and the fins are not at least 5 °F colder than the room. Check the AC has power, isn't iced over, and that the bias resistors are still against its sensor. |
 | The AC won't start when you switch it on | The AC must rest 3 minutes between runs, including after a restart. Wait, or see the AC rest notes above. |
 | Fans and AC never run together | That's by design: the two relays are interlocked. |
-
 | Switching Heater (AC) on by hand starts the AC straight away | On this board only the control loop enforces the AC's 3-minute rest. Don't cycle the AC by hand. |
 | The web page won't open | Check the device has power and that you're on the same network. In Home Assistant, **Status** off means it's offline. If it can't reach Wi-Fi it starts its fallback hotspot (see [Open the web page](#open-the-web-page)). |
 | The page loads but values don't change, or the dot is red | The device takes only a few page connections at a time. Close other tabs showing it and reload. |
