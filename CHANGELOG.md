@@ -2,6 +2,14 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.15.0 — 2026-12-13
+
+### Changed
+- Shorter, tidier entity names (as cooler-monitor v2.7.0): Enable Deadband (Manual) → **Manual Deadband**; FAN State → **Fan State**; DEADBAND State → **Deadband State**; and no leading space on **Room Temperature**, **Currently Running** and **Room Status**.
+
+### Upgrading
+- If Home Assistant shows a renamed entity as a new one, give it the old entity's ID (delete the old one first) to keep its history and every automation and dashboard that uses it.
+
 ## v1.14.0 — 2026-12-13
 
 ### Added

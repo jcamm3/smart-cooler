@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.14.0
+#  Version:           1.15.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-13
 #**************************************************************
@@ -60,7 +60,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.14.0"
+    version: "1.15.0"
 
 # === Hardware Details ===
 esp32:
@@ -356,7 +356,7 @@ binary_sensor:
     web_server:
       sorting_group_id: common_measurements
   - platform: template
-    name: "FAN State"
+    name: "Fan State"
     id: fan_state_value
     icon: "mdi:earth"
     lambda: |-
@@ -368,7 +368,7 @@ binary_sensor:
     web_server:
       sorting_group_id: common_measurements
   - platform: template
-    name: "DEADBAND State"
+    name: "Deadband State"
     id: deadband_state_value
     icon: "mdi:earth"
     lambda: |-
@@ -492,7 +492,7 @@ sensor:
   - platform: dallas_temp
     address: 0x690417a1115aff28 # ROOM_SENSOR
     one_wire_id: dallas_1
-    name: " Room Temperature" 
+    name: "Room Temperature" 
     id: room_temp
     icon: "mdi:thermometer"
     device_class: "temperature"
@@ -632,7 +632,7 @@ switch:
     on_turn_off:
       - lambda: id(oled_display).turn_off();
   - platform: template
-    name: "Enable Deadband (Manual)"
+    name: "Manual Deadband"
     id: deadband_enabled
     icon: "mdi:power"
     lambda: "return id(manual_deadband_state);"
@@ -765,7 +765,7 @@ text_sensor:
       web_server:
         sorting_group_id: common_diagnostics
   - platform: template
-    name: " Currently Running"
+    name: "Currently Running"
     id: currently_running
     icon: "mdi:earth"
     lambda: |-
@@ -788,7 +788,7 @@ text_sensor:
     web_server:
       sorting_group_id: common_measurements
   - platform: template
-    name: " Room Status"
+    name: "Room Status"
     id: room_status
     icon: "mdi:earth"
     lambda: |-
