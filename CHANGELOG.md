@@ -2,6 +2,11 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.17.2 — 2026-12-14
+
+### Changed
+- The DS18B20 1-Wire bus is back on **GPIO10**. GPIO10 was fine: the "1-wire bus is held low" fault came from the probes or their wiring, and the original probes read correctly on GPIO10. Move the data wire back if it is on GPIO6.
+
 ## v1.17.1 — 2026-12-14
 
 ### Changed

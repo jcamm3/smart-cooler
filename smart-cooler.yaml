@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.17.1
+#  Version:           1.17.2
 #  Author:            John Camm
 #  Last Updated:      2026-12-13
 #**************************************************************
@@ -38,7 +38,7 @@
 #  - GPIO07: I2C SCL (OLED Display)
 #  - GPIO09: I2C SDA (OLED Display)
 #  - GPIO08: Neopixel (Onboard LED)
-#  - GPIO06: 1-Wire Bus (DS18B20 Temperature Sensors) (GPIO10 before 1.17.0)
+#  - GPIO10: 1-Wire Bus (DS18B20 Temperature Sensors)
 #
 #**************************************************************
 #  CHANGELOG: see CHANGELOG.md
@@ -60,7 +60,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.17.1"
+    version: "1.17.2"
 
 # === Hardware Details ===
 esp32:
@@ -224,7 +224,7 @@ number:
 # === 1-Wire Sensors ===
 one_wire:
   - platform: gpio
-    pin: GPIO6     # was GPIO10 before 1.17.0
+    pin: GPIO10    # back on GPIO10 in 1.17.2 (1.17.0 and 1.17.1 used GPIO6)
     id: dallas_1
 
 # === i2c Sensors ===
