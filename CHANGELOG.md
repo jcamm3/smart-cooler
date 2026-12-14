@@ -2,6 +2,11 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.11.0 — 2026-12-13
+
+### Changed
+- Wi-Fi `reboot_timeout: 0s` (from cooler-monitor v2.4.0): Smart Cooler no longer reboots, and resets its relays, after 15 minutes without Wi-Fi. The control loop runs on its own without the network. The shared `system.yaml` already does the same for Home Assistant.
+
 ## v1.10.0 — 2026-12-13
 
 First step in bringing Smart Cooler forward one change at a time, after v1.7.0 and v1.8.0 wouldn't run on the ESP32-C3. Each step is installed over the air, so a build that resets rolls back by itself.
