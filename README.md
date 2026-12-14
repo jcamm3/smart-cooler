@@ -8,6 +8,8 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 
 ![Web page (example readings)](docs/web-ui.png)
 
+**How to use it:** see the [how-to guide](docs/HOWTO.md) for the web page, settings, alerts and troubleshooting.
+
 ## Features
 
 - **3× DS18B20** Dallas 1-Wire digital temperature sensors (Room, Fins, Outside)

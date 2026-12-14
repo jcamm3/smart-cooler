@@ -1,0 +1,101 @@
+# Smart Cooler: how to use it
+
+Keeps a cold storage room at its target temperature with an AC unit and outside-air fans, using three temperature probes (Room, Fins on the AC, Outside). It is the ESP32-C3 build of the Cooler Monitor and works the same way, without the buzzer, board button, spare relays and Test card.
+
+This guide covers everyday use and fixing problems. For the parts list, wiring and first install, see the [README](../README.md).
+
+![Web page (example readings)](web-ui.png)
+
+## Open the web page
+
+1. Find the device's address: in Home Assistant open the device's page (**Settings → Devices & services → ESPHome**) and look at **IP Address** under Diagnostics.
+2. Open `http://<IP address>` in a browser on the same network.
+3. Log in with the web user name and password (`web_user` / `web_pass` in Home Assistant's `secrets.yaml`).
+
+The top card shows the device's main readings in large tiles with short live charts. Below it, one card per group (Measurements, Alerts, Controls, Settings, Device, Diagnostics and any of the device's own groups), then **Firmware update** and **Log**, which open when you click their titles.
+
+- The dot next to the name in the header is **green** while the page is receiving live updates and **red** when the connection drops. It reconnects by itself; reload the page if it stays red.
+- Everything on the page is also on the device's page in Home Assistant, with history, so you can use either.
+- If the device can't join Wi-Fi it starts its own hotspot, **Smart Cooler Fallback Hotspot**. Connect to it with a phone, and a page opens (or browse to `http://192.168.4.1`) where you can pick the Wi-Fi network and enter its password.
+
+## What's on the page
+
+| Card | What it shows |
+|---|---|
+| Top card | **Room Status** and the Room, Fins and Outside temperatures |
+| **Measurements** | **Currently Running** (AC, Fans, Deadband, Freeze Recovery, Sensor Fault, Off…) and **Freeze Recovery** |
+| **Alerts** | Sensor Fault, Room Too Warm, Room Too Cold, AC Not Cooling |
+| **Controls** | Power Switch, Heater (AC), External Fans, Manual Deadband and the Thermostat |
+| **Settings** | Target Temperature, Hysteresis Range, Freeze Recovery Margin and the alert limits |
+| **Device** | Onboard LED, OLED Display, Restart, Safe Mode |
+| **Diagnostics** | Status, Uptime, WiFi Signal, Internal Temperature, IP Address, Version, Reset Reason |
+
+## Everyday use
+
+**Set the temperature.** Change **Target Temperature** in Settings, or the setpoint on the Thermostat card in Home Assistant. The device cools when the room rises above the target and stops when it falls below it, within **Hysteresis Range** either side.
+
+**How it cools.** When outside air is at least 20 °F colder than the room it runs the **External Fans**; they keep running while outside stays at least 15 °F colder. Otherwise it runs the AC (**Heater (AC)** powers the bias resistors on the AC's own sensor). The control loop runs the AC at least 2 minutes and rests it at least 3 minutes, also after a restart.
+
+**Hold everything off for a while.** Turn on **Manual Deadband**.
+
+**Thermostat in Home Assistant.** Cool turns the Power Switch on, Off turns it off; the setpoint is Target Temperature.
+
+## Power Switch
+
+The **Power Switch** is the first row of **Controls**. It pauses the device without unplugging it, and it remembers its setting through restarts and power cuts. Readings keep updating while it is off, so Home Assistant's history has no gaps.
+
+Off: the control loop holds the AC and fans off, the OLED goes off and the LED shows red. On: the LED shows green, the OLED comes back if it was on, and the control loop takes over again. Setting the Thermostat to Off does the same.
+
+## Alerts
+
+| Alert | Turns on when | What to do |
+|---|---|---|
+| **Room Too Warm** | The room is above Target + **Too Warm Margin** (default 5 °F) for 30 minutes | Check the door and the AC. |
+| **Room Too Cold** | The room is below **Too Cold Limit** (default 32 °F) for 10 minutes | Check the AC isn't stuck on and the setpoint. |
+| **AC Not Cooling** | The AC has been on 15 minutes but the fins aren't at least 5 °F colder than the room | Check AC power, ice, and the bias resistors. |
+| **Sensor Fault** | The Room or Fins probe has no reading for 30 s | See Troubleshooting. The AC and fans are held off meanwhile. |
+
+The first three stay off while the Power Switch is off and during a Sensor Fault. This board has no buzzer, so alerts are for Home Assistant notifications.
+
+## Settings
+
+| Setting | Default | Range | Meaning |
+|---|---|---|---|
+| Target Temperature | 34 °F | 34–121 °F | Room temperature to hold |
+| Hysteresis Range | 0.5 °F | 0–2 °F | How far above and below target before it starts or stops |
+| Freeze Recovery Margin | 4 °F | 0–4 °F | After a freeze stop, the fins must warm to 32 °F + this |
+| Too Warm Margin | 5 °F | 2–20 °F | Room Too Warm limit, above target |
+| Too Cold Limit | 32 °F | 25–40 °F | Room Too Cold limit |
+
+## Device and Diagnostics
+
+- **Restart** reboots the device. Settings are kept.
+- **Safe Mode** reboots into a minimal mode that only keeps Wi-Fi and updates running. Use it when the device keeps restarting or is too busy to take an update, then install the firmware again from Home Assistant.
+- **Onboard LED** and **OLED Display** turn the board's LED and screen on or off.
+- **Diagnostics** shows **Status** (connected to Home Assistant), **Uptime** since the last restart, **WiFi Signal**, the board's **Internal Temperature**, **IP Address** and the firmware **Version**.
+
+## Updating the firmware
+
+Install new versions from the ESPHome dashboard in Home Assistant (**Install → Wirelessly**). The **Firmware update** card on the web page can also take a `.bin` file built for this device.
+
+If a new version doesn't start properly, the board goes back to the version it was running before (rollback), and **Version** in Diagnostics still shows the old number. Check the Version after every install. After an install, **Reset Reason** in Diagnostics shows why the board last restarted: an update shows a reboot request from OTA, a power cut shows a power-on event.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| **Sensor Fault** is on, and Currently Running shows Sensor Fault | The Room or Fins probe has given no reading for 30 s. The AC and fans are held off until it reads again. Check the probe plugs and wiring. If the Log shows **1-wire bus is held low**, the data wire is shorted to ground, a probe is wired backwards (it feels warm; unplug it straight away) or the 4.7 kΩ resistor goes to GND instead of 3.3 V. Unplug the probes and add them back one at a time to find the bad one. |
+| All three temperatures read exactly 32.0 °F and never move | Same cause as "held low": the bus is stuck and the reads come back as zero. Treat it as a wiring fault, as above. |
+| A temperature shows a dash but the others are fine | That probe's address in the YAML doesn't match the probe. The Log lists every probe found on the bus at start-up; put the right address in the YAML and install again. |
+| **Freeze Recovery** is on and nothing runs | The fins reached 32 °F, so cooling stops for at least a minute and until the fins warm to 32 °F + **Freeze Recovery Margin**. This is normal after long AC runs; if it happens often, check the AC unit and the airflow over the fins. |
+| The room stays warm and **AC Not Cooling** is on | The AC has been on for 15 minutes and the fins are not at least 5 °F colder than the room. Check the AC has power, isn't iced over, and that the bias resistors are still against its sensor. |
+| The AC won't start when you switch it on | The AC must rest 3 minutes between runs, including after a restart. Wait, or see the AC rest notes above. |
+| Fans and AC never run together | That's by design: the two relays are interlocked. |
+
+| Switching Heater (AC) on by hand starts the AC straight away | On this board only the control loop enforces the AC's 3-minute rest. Don't cycle the AC by hand. |
+| The web page won't open | Check the device has power and that you're on the same network. In Home Assistant, **Status** off means it's offline. If it can't reach Wi-Fi it starts its fallback hotspot (see [Open the web page](#open-the-web-page)). |
+| The page loads but values don't change, or the dot is red | The device takes only a few page connections at a time. Close other tabs showing it and reload. |
+| **WiFi Signal** is below about −75 dBm, or the device drops off now and then | Move the device or its antenna, or bring the access point closer. |
+| The device keeps restarting | Open the **Log** card (or **Logs** in the ESPHome dashboard) and look for the last lines before the restart. Press **Safe Mode**, then install the firmware again. |
+| After an install, **Version** still shows the old number | The new firmware didn't start and the board rolled back. Look at the install log in the ESPHome dashboard, and tell whoever maintains the YAML. |
+| A reading shows a dash (–) | The device has no value for it yet (just restarted, or the sensor isn't answering). Wait a minute; if it stays, see the sensor rows above. |
