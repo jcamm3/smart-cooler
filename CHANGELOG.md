@@ -2,6 +2,14 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.13.0 — 2026-12-13
+
+### Changed
+- **Power Switch** comes from esphome-common (`power.yaml`), as on cooler-monitor v2.5.0. It is the first row of Controls (it was in Device). Off: the AC and fans stay off, the OLED goes off and the LED shows red. On: the LED shows green and the OLED comes back if it was on before. It now starts **on** for a new or wiped board (it used to start off) and remembers its setting across reboots and power cuts.
+
+### Upgrading
+- The Power Switch is a new entity in Home Assistant (the old name started with a space). Delete the old one, and point any automation that used it at the new Power Switch. The Thermostat follows the new one by itself.
+
 ## v1.12.0 — 2026-12-13
 
 ### Added

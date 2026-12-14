@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.12.0
+#  Version:           1.13.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-13
 #**************************************************************
@@ -60,7 +60,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.12.0"
+    version: "1.13.0"
 
 # === Hardware Details ===
 esp32:
@@ -98,6 +98,7 @@ captive_portal:
 packages:
   web_ui: !include common/web_ui.yaml
   system: !include common/system.yaml
+  power: !include common/power.yaml
 
 # === Web Server ===
 # Web page groups: the core groups from common/system.yaml.
@@ -536,28 +537,6 @@ switch:
     on_turn_off:
       - lambda: id(oled_display).turn_off();
   - platform: template
-    name: " Power Switch"
-    id: power_switch
-    icon: "mdi:power"
-    optimistic: True
-    restore_mode: RESTORE_DEFAULT_OFF
-    turn_on_action:
-      - logger.log: "Power Turned On!"
-      - light.turn_on: 
-          id: onboard_led
-          brightness: 25%
-          effect: "Solid Green"
-      - switch.turn_on: oled_display_sw
-    turn_off_action:
-      - logger.log: "Power Turned Off!"
-      - light.turn_on:
-          id: onboard_led
-          brightness: 25%
-          effect: "Solid Red"
-      - switch.turn_off: oled_display_sw
-    web_server:
-      sorting_group_id: common_device
-  - platform: template
     name: "Enable Deadband (Manual)"
     id: deadband_enabled
     icon: "mdi:power"
@@ -616,6 +595,32 @@ climate:
 
 # === Scripts ===
 script:
+  # Power Switch (common/power.yaml). Off: the control loop holds the AC and
+  # fans off (it checks id(power_switch)), the OLED goes off and the LED shows
+  # red. On: the LED shows green and the OLED comes back if it was on.
+  # power_saved bit 0 = OLED Display was on.
+  - id: power_off
+    then:
+      - lambda: |-
+          if (!id(power_saved_pending)) {
+            id(power_saved) = id(oled_display_sw).state ? 1 : 0;
+            id(power_saved_pending) = true;
+          }
+      - switch.turn_off: oled_display_sw
+      - light.turn_on:
+          id: onboard_led
+          brightness: 25%
+          effect: "Solid Red"
+  - id: power_on
+    then:
+      - light.turn_on:
+          id: onboard_led
+          brightness: 25%
+          effect: "Solid Green"
+      - lambda: |-
+          if (!id(power_saved_pending)) return;
+          id(power_saved_pending) = false;
+          if (id(power_saved) & 1) id(oled_display_sw).turn_on();
   - id: publish_thermostat
     mode: restart
     then:
