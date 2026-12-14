@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.17.0
+#  Version:           1.17.1
 #  Author:            John Camm
 #  Last Updated:      2026-12-13
 #**************************************************************
@@ -60,7 +60,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.17.0"
+    version: "1.17.1"
 
 # === Hardware Details ===
 esp32:
@@ -69,8 +69,8 @@ esp32:
     type: arduino
 
 # === Logging ===
-logger:
-  level: INFO
+# Logging comes from common/system.yaml: compiled at DEBUG, shown from INFO,
+# with a Log Level select in Diagnostics to change it while the device runs.
 
 # === Home Assistant API and OTA ===
 api:
