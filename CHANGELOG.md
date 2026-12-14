@@ -2,6 +2,11 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.17.0 — 2026-12-14
+
+### Changed
+- The DS18B20 1-Wire bus moved from **GPIO10** to **GPIO6**, to rule out the pin while tracking down "1-wire bus is held low". Move the data wire (and the 4.7 kΩ pull-up's data end) to GPIO6.
+
 ## v1.16.0 — 2026-12-13
 
 ### Changed

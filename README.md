@@ -4,7 +4,7 @@
 
 Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Three DS18B20 probes (room, fins, outside) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
-**Version 1.16.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
+**Version 1.17.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
 
 ## Features
 
@@ -46,7 +46,7 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 | I2C SCL (OLED) | GPIO07 |
 | I2C SDA (OLED) | GPIO09 |
 | NeoPixel (Onboard LED) | GPIO08 |
-| 1-Wire Bus (DS18B20) | GPIO10 |
+| 1-Wire Bus (DS18B20) | GPIO6 |
 
 ## Getting Started
 
