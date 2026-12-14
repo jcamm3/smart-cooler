@@ -2,6 +2,16 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.16.0 — 2026-12-13
+
+### Changed
+- Web page groups now match cooler-monitor. These duplicate entities are hidden (`internal: true`) from the web page and Home Assistant, but still drive the OLED and control loop:
+  - Measurements: **AC State**, **Fan State**, **Deadband State** (shown by Currently Running), **Manual Deadband** read-only copy (the switch is in Controls) and **Power State** (shown by the Power Switch).
+  - Diagnostics: **Target Temp**, **Hysteresis** and **Freeze Recovery Temp** (the Settings numbers show these).
+
+### Upgrading
+- Home Assistant lists the eight hidden entities as no longer provided. Delete them under Settings > Entities.
+
 ## v1.15.0 — 2026-12-13
 
 ### Changed

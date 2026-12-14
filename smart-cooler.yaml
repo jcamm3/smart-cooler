@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.15.0
+#  Version:           1.16.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-13
 #**************************************************************
@@ -60,7 +60,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.15.0"
+    version: "1.16.0"
 
 # === Hardware Details ===
 esp32:
@@ -353,8 +353,7 @@ binary_sensor:
       } else {
         return false;
       }
-    web_server:
-      sorting_group_id: common_measurements
+    internal: true  # hidden (v1.16.0); still used by the OLED and control loop
   - platform: template
     name: "Fan State"
     id: fan_state_value
@@ -365,8 +364,7 @@ binary_sensor:
       } else {
         return false;
       }
-    web_server:
-      sorting_group_id: common_measurements
+    internal: true  # hidden (v1.16.0); still used by the OLED and control loop
   - platform: template
     name: "Deadband State"
     id: deadband_state_value
@@ -377,8 +375,7 @@ binary_sensor:
       } else {
         return false;
       }
-    web_server:
-      sorting_group_id: common_measurements
+    internal: true  # hidden (v1.16.0); still used by the OLED and control loop
   - platform: template
     name: "Freeze Recovery"
     id: freeze_recovery_value
@@ -395,22 +392,19 @@ binary_sensor:
     name: "Power State"
     id: power_state_value
     icon: "mdi:earth"
-    internal: false
     lambda: |-
       if (id(power_state)) {
         return true;      
       } else {
         return false;
       }
-    web_server:
-      sorting_group_id: common_measurements
+    internal: true  # hidden (v1.16.0); still used by the OLED and control loop
   - platform: template
     name: "Manual Deadband"
     id: manual_deadband_value
     icon: "mdi:earth"
     lambda: "return id(manual_deadband_state);"
-    web_server:
-      sorting_group_id: common_measurements
+    internal: true  # hidden (v1.16.0); still used by the OLED and control loop
   # A temperature probe has had no reading for 30 s. Room or Fins failing holds
   # the heater and fans off; Outside failing only stops the fans.
   - platform: template
@@ -563,8 +557,7 @@ sensor:
     update_interval: 5s
     unit_of_measurement: "°F"
     accuracy_decimals: 0
-    web_server:
-      sorting_group_id: common_diagnostics
+    internal: true  # hidden (v1.16.0); still used by the OLED and control loop
   - platform: template
     name: "Hysteresis"
     id: hysteresis_range_value
@@ -574,8 +567,7 @@ sensor:
     update_interval: 5s
     unit_of_measurement: "°F"
     accuracy_decimals: 1
-    web_server:
-      sorting_group_id: common_diagnostics
+    internal: true  # hidden (v1.16.0); still used by the OLED and control loop
   - platform: template
     name: "Freeze Recovery Temp"
     id: recovery_temp
@@ -585,8 +577,7 @@ sensor:
     update_interval: 5s
     unit_of_measurement: "°F"
     accuracy_decimals: 0
-    web_server:
-      sorting_group_id: common_diagnostics
+    internal: true  # hidden (v1.16.0); still used by the OLED and control loop
 
 # === Switches ===
 switch:
