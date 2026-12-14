@@ -4,7 +4,7 @@
 
 Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Three DS18B20 probes (room, fins, outside) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
-**Version 1.11.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
+**Version 1.12.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
 
 ## Features
 
@@ -13,6 +13,7 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 - **SNTP** time sync (America/New_York)
 - **Built-in web interface** (v3) with grouped, sortable controls
 - **Home Assistant API** integration with encrypted connection
+- **Thermostat entity** for Home Assistant's thermostat card: Cool/Off switches the Power Switch, the setpoint is Target Temperature (34–121 °F), and the action shows Cooling (AC), Fan (outside-air fans), Idle or Off. It runs no logic of its own; the control loop does the work.
 - **Heater + External Fan** relay control with interlock
 - **Freeze Recovery** mode — pauses cooling when fins ≤ 32 °F until fins warm above recovery threshold
 - **Manual Deadband** switch — forces heater and fans off for scheduled/manual override

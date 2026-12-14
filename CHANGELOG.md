@@ -2,6 +2,15 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.12.0 — 2026-12-13
+
+### Added
+- **Thermostat** climate entity (from cooler-monitor v2.3.0), in °F, for Home Assistant's thermostat card. It is a front end only:
+  - Mode **Cool** / **Off** turns the Power Switch on and off.
+  - The setpoint is Target Temperature, in whole °F from 34 to 121.
+  - The action shows **Cooling** while the AC runs, **Fan** while the outside-air fans run, **Idle** otherwise, and **Off** when the Power Switch is off.
+  - Changes made from the web page or the existing entities show up on the thermostat within 5 s.
+
 ## v1.11.0 — 2026-12-13
 
 ### Changed
