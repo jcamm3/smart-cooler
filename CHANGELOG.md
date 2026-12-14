@@ -2,6 +2,15 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.14.0 — 2026-12-13
+
+### Added
+- **Alerts** card on the web page (from cooler-monitor v2.6.0, without the buzzer, which this board doesn't have), with Sensor Fault (moved from Measurements) and three new alerts for Home Assistant notifications:
+  - **Room Too Warm**: above Target Temperature + **Too Warm Margin** (default 5 °F) for 30 minutes (door left open, or the AC cannot keep up). Clears 1 °F below that line.
+  - **Room Too Cold**: below **Too Cold Limit** (default 32 °F) for 10 minutes (produce can freeze; the AC or bias heater may be stuck on). Clears 1 °F above it.
+  - **AC Not Cooling**: the AC has been on for 15 minutes but the fins are not at least 5 °F colder than the room (failed, iced over, or no power).
+- All three stay clear during a Sensor Fault and while the Power Switch is off. **Too Warm Margin** and **Too Cold Limit** are in Settings.
+
 ## v1.13.0 — 2026-12-13
 
 ### Changed
