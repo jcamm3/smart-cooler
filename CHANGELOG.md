@@ -2,6 +2,18 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.18.0 — 2026-12-16
+
+### Changed
+- **Outside Temperature** now comes from an **SHT30** temperature and humidity probe on the I2C bus (0x44) instead of the third DS18B20. The entity keeps its name and ID, so Home Assistant history and the control loop carry on unchanged. A missed SHT30 reading for 15 s counts as no reading, as before.
+- The I2C bus runs at 100 kHz (was 400 kHz) for the SHT30's cable.
+
+### Added
+- **Outside Humidity** in Measurements.
+
+### Upgrading
+- Wire the SHT30 to 3.3 V, GND, SDA and SCL (see the README). The Outside DS18B20 is no longer used; you can remove it from the 1-Wire bus.
+
 ## v1.17.4 — 2026-12-15
 
 ### Changed

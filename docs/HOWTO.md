@@ -1,6 +1,6 @@
 # Smart Cooler: how to use it
 
-Keeps a cold storage room at its target temperature with an AC unit and outside-air fans, using three temperature probes (Room, Fins on the AC, Outside). It is the ESP32-C3 build of the Cooler Monitor and works the same way, without the buzzer, board button, spare relays and Test card.
+Keeps a cold storage room at its target temperature with an AC unit and outside-air fans, using two temperature probes (Room, and Fins on the AC) and an SHT30 temperature and humidity probe in the outside air. It is the ESP32-C3 build of the Cooler Monitor and works the same way, without the buzzer, board button, spare relays and Test card.
 
 This guide covers everyday use and fixing problems. For the parts list, wiring and first install, see the [README](../README.md).
 
@@ -22,7 +22,7 @@ The top card shows the device's main readings in large tiles with short live cha
 
 | Card | What it shows |
 |---|---|
-| Top card | **Room Status** and the Room, Fins and Outside temperatures |
+| Top card | **Room Status**, the Room, Fins and Outside temperatures and **Outside Humidity** |
 | **Measurements** | **Currently Running** (AC, Fans, Deadband, Freeze Recovery, Sensor Fault, Off…) and **Freeze Recovery** |
 | **Alerts** | Sensor Fault, Room Too Warm, Room Too Cold, AC Not Cooling |
 | **Controls** | Power Switch, Heater (AC), External Fans, Manual Deadband and the Thermostat |
@@ -86,7 +86,8 @@ If a new version doesn't start properly, the board goes back to the version it w
 | Problem | What to do |
 |---|---|
 | **Sensor Fault** is on, and Currently Running shows Sensor Fault | The Room or Fins probe has given no reading for 30 s. The AC and fans are held off until it reads again. Check the probe plugs and wiring. If the Log shows **1-wire bus is held low**, the data wire is shorted to ground, a probe is wired backwards (it feels warm; unplug it straight away) or the 4.7 kΩ resistor goes to GND instead of 3.3 V. Unplug the probes and add them back one at a time to find the bad one. |
-| All three temperatures read exactly 32.0 °F and never move | Same cause as "held low": the bus is stuck and the reads come back as zero. Treat it as a wiring fault, as above. |
+| Room and Fins read exactly 32.0 °F and never move | Same cause as "held low": the bus is stuck and the reads come back as zero. Treat it as a wiring fault, as above. |
+| **Outside Temperature** or **Outside Humidity** shows a dash | The SHT30 isn't answering on I2C. Check its four wires, that VCC is on 3.3 V, and that the cable hasn't been extended. The fans won't start without an Outside reading; the AC still runs. |
 | A temperature shows a dash but the others are fine | That probe's address in the YAML doesn't match the probe. The Log lists every probe found on the bus at start-up; put the right address in the YAML and install again. |
 | **Freeze Recovery** is on and nothing runs | The fins reached 32 °F, so cooling stops for at least a minute and until the fins warm to 32 °F + **Freeze Recovery Margin**. This is normal after long AC runs; if it happens often, check the AC unit and the airflow over the fins. |
 | The room stays warm and **AC Not Cooling** is on | The AC has been on for 15 minutes and the fins are not at least 5 °F colder than the room. Check the AC has power, isn't iced over, and that the bias resistors are still against its sensor. |

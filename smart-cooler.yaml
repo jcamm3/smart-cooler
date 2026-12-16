@@ -15,7 +15,8 @@
 #  DEVICE SPECIFICATIONS
 #
 #  - Board: ESP32-C3-DevKitM-1
-#  - Temperature Sensors: DS18B20 1-Wire (Room, Fins, Outside)
+#  - Temperature Sensors: DS18B20 1-Wire (Room, Fins); SHT30 on I2C 0x44
+#    (Outside temperature and humidity)
 #  - OLED Display: SSD1306 128x64 I2C
 #  - Onboard Neopixel LED for status indication
 #  - GPIO Relays: Heater (AC) and Outside Fans
@@ -24,7 +25,7 @@
 #  SENSOR SPECIFICATIONS
 #
 #  - DS18B20 Digital Temperature Sensors (1-Wire)
-#      - Quantity: 3 (Room, Fins, Outside)
+#      - Quantity: 2 (Room, Fins); Outside is an SHT30 on I2C (0x44)
 #      - Range: -55°C to +125°C (-67°F to +257°F)
 #      - Accuracy: ±0.5°C over -10°C to +85°C
 #  - Internal ESP32 Temperature Sensor (for diagnostics)
@@ -60,7 +61,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.17.4"
+    version: "1.18.0"
 
 # === Hardware Details ===
 esp32:
@@ -221,7 +222,7 @@ i2c:
   scl: 7
   scan: false
   id: bus_a
-  frequency: 400kHz
+  frequency: 100kHz   # 100 kHz for the SHT30 cable (400 kHz is for short board traces)
 
 # === LED Control ===
 light:
@@ -513,27 +514,40 @@ sensor:
     web_server:
       sorting_group_id: common_measurements
       sorting_weight: 2
-  - platform: dallas_temp
-    address: 0x0e0417a116ffff28 # EXT_SENSOR
-    one_wire_id: dallas_1
-    name: "Outside Temperature" 
-    id: ext_temp
-    icon: "mdi:thermometer"
-    device_class: "temperature"
-    state_class: "measurement"
-    accuracy_decimals: 1
+  # Outside air: SHT30 temperature and humidity probe on the I2C bus (0x44).
+  # Its temperature keeps the name and id of the old Outside DS18B20, so Home
+  # Assistant keeps the same entity and the control loop is unchanged.
+  - platform: sht3xd
+    i2c_id: bus_a
+    address: 0x44
     update_interval: 5s
-    resolution: 9
-    filters:
-      # Drop the DS18B20 85 °C power-on-reset value (a 1-Wire glitch), then convert °C to °F.
-      # A failed read (NaN) is passed through on purpose so the control loop can see a dead probe.
-      - lambda: |-
-          if (x == 85.0f) return {};
-          return x * (9.0f / 5.0f) + 32.0f;
-    unit_of_measurement: "°F"
-    web_server:
-      sorting_group_id: common_measurements
-      sorting_weight: 3
+    temperature:
+      name: "Outside Temperature"
+      id: ext_temp
+      icon: "mdi:thermometer"
+      accuracy_decimals: 1
+      unit_of_measurement: "°F"
+      filters:
+        - lambda: "return x * (9.0f / 5.0f) + 32.0f;"
+        # A failed SHT30 read publishes nothing, so after 15 s with no reading send
+        # NaN: the control loop then sees a dead probe, as it did with the DS18B20.
+        - timeout:
+            timeout: 15s
+            value: !lambda "return NAN;"
+      web_server:
+        sorting_group_id: common_measurements
+        sorting_weight: 3
+    humidity:
+      name: "Outside Humidity"
+      id: ext_humidity
+      accuracy_decimals: 0
+      filters:
+        - timeout:
+            timeout: 15s
+            value: !lambda "return NAN;"
+      web_server:
+        sorting_group_id: common_measurements
+        sorting_weight: 4
 
 # == Other Sensors ==
   - platform: template

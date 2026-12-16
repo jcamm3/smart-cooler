@@ -2,9 +2,9 @@
 
 > Smart Cooler is the original ESP32-C3-DevKitM-1 build of [cooler-monitor](https://github.com/jcamm3/cooler-monitor), kept as its own device. It started as a copy of cooler-monitor at v1.4.0, the last ESP32-C3 version. cooler-monitor carries on with the XIAO ESP32-C6 build. Both can run on the same Home Assistant.
 
-Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Three DS18B20 probes (room, fins, outside) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
+Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Two DS18B20 probes (room, fins) and an SHT30 temperature and humidity probe (outside air) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
-**Version 1.17.4** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
+**Version 1.18.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
 
 ![Web page (example readings)](docs/web-ui.png)
 
@@ -12,7 +12,8 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 
 ## Features
 
-- **3× DS18B20** Dallas 1-Wire digital temperature sensors (Room, Fins, Outside)
+- **2× DS18B20** Dallas 1-Wire digital temperature sensors (Room, Fins)
+- **SHT30** temperature and humidity probe for the outside air (Outside Temperature and **Outside Humidity**)
 - **SSD1306 OLED** 128×64 display with 8 rotating status pages
 - **SNTP** time sync (America/New_York)
 - **Built-in web interface** (v3) with grouped, sortable controls
@@ -35,7 +36,8 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 | Component | Details |
 |---|---|
 | Microcontroller | ESP32-C3-DevKitM-1 |
-| Temperature Sensors | DS18B20 Dallas 1-Wire × 3 (Room, Fins, Outside) |
+| Temperature Sensors | DS18B20 Dallas 1-Wire × 2 (Room, Fins) |
+| Outside air | SHT30 temperature and humidity probe, I2C address 0x44, powered from 3.3 V |
 | Display | SSD1306 OLED 128×64 (I2C) |
 | Relay Board | 2-Channel GPIO relay (Heater AC + External Fans) |
 | Status LED | Onboard WS2811 NeoPixel (GPIO8) |
@@ -51,6 +53,19 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 | I2C SDA (OLED) | GPIO09 |
 | NeoPixel (Onboard LED) | GPIO08 |
 | 1-Wire Bus (DS18B20) | GPIO10 |
+
+### SHT30 (Outside air)
+
+The Outside temperature comes from an SHT30 temperature and humidity probe on the I2C bus at address 0x44, which also gives **Outside Humidity**.
+
+| SHT30 wire | Colour | Connects to |
+|---|---|---|
+| VCC | Red | **3.3 V** (not 5 V: the probe's pull-ups would put 5 V on the I2C bus) |
+| GND | Black | GND |
+| SDA | Green | I2C SDA |
+| SCL | Yellow | I2C SCL |
+
+These are the colours on our probes; other makers differ, so check yours. Keep the cable as supplied (about 1.5 m) and don't extend it; the bus runs at 100 kHz for it. Put the probe head in the outside air the fans draw in, out of direct sun and rain.
 
 ## Getting Started
 
@@ -119,7 +134,8 @@ Update these in `smart-cooler.yaml` to match your physical sensors:
 |---|---|
 | Room | `0x690417a1115aff28` |
 | Fins | `0x990417a10ca3ff28` |
-| Outside | `0x0e0417a116ffff28` |
+
+Outside is the SHT30 on I2C (address 0x44), not a DS18B20.
 
 ## Moving to another Home Assistant
 
