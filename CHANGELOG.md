@@ -2,6 +2,11 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.17.4 — 2026-12-15
+
+### Changed
+- The SNTP clock comes from esphome-common v2.12.0 (`time.yaml`) instead of the device's own copy. Same servers, time zone and id (`sntp_time`), so nothing changes on the device.
+
 ## v1.17.3 — 2026-12-15
 
 ### Changed
