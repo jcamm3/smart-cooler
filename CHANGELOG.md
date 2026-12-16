@@ -2,6 +2,12 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.17.3 — 2026-12-15
+
+### Changed
+- `wifi: reboot_timeout: 0s` now comes from esphome-common v2.11.0 (`system.yaml`); the device's own line is removed. No change in behaviour.
+- Removed `show_test_card: false` from the display (it is the default).
+
 ## v1.17.2 — 2026-12-14
 
 ### Changed

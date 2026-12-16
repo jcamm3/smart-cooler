@@ -60,7 +60,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.17.2"
+    version: "1.17.3"
 
 # === Hardware Details ===
 esp32:
@@ -89,9 +89,6 @@ wifi:
   ap:
     ssid: "Smart Cooler Fallback Hotspot"
     password: !secret wifi_ap_password
-  # 0s = never reboot on Wi-Fi loss: a reboot resets the outputs, and the control
-  # logic runs on its own without the network.
-  reboot_timeout: 0s
 
 captive_portal:
 
@@ -818,7 +815,6 @@ display:
     i2c_id: bus_a
     id: oled_display
     auto_clear_enabled: True
-    show_test_card: false
     pages:
       - id: page1 
         lambda: |-
