@@ -27,8 +27,9 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 - **Compressor protection** — the AC runs at least 2 minutes and rests at least 3 minutes between runs, including after a reboot or power cut
 - **Outside-air fan hysteresis** — fans start when outside is 20 °F colder than the room and keep going while it stays 15 °F colder, so fans and AC don't keep swapping
 - **Runtime-configurable** target temperature, hysteresis range, and freeze-recovery margin
-- **Onboard NeoPixel LED** status: Solid Green (on), Solid Red (off), Blink Blue (fans running), etc.
-- **Probe-fault fail-safe** — if the Room or Fins probe has no reading for 30 s, the heater and fans are held off, **Sensor Fault** turns on and Currently Running shows **Sensor Fault**. A single missed reading is ignored, and the DS18B20's 85 °C power-on glitch value is discarded.
+- **Onboard NeoPixel LED** status: solid green while running, solid red while the Power Switch is off (its other effects can be picked by hand in Home Assistant)
+- **Probe-fault fail-safe** — if the Room or Fins probe has no reading for 30 s, the heater and fans are held off, **Sensor Fault** turns on and Currently Running shows **Sensor Fault**. A single missed reading is ignored, and the DS18B20's 85 °C power-on glitch value is discarded. With no Outside reading (SHT30 not answering for 15 s), the fans don't start and the AC does the cooling.
+- **Diagnostics**: Reset Reason (why the board last restarted) and a **Log Level** select to change how much the log shows while the device runs (shared from esphome-common)
 - **Encrypted OTA updates** and a password-protected web UI
 
 ## Hardware
@@ -36,10 +37,10 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 | Component | Details |
 |---|---|
 | Microcontroller | ESP32-C3-DevKitM-1 |
-| Temperature Sensors | DS18B20 Dallas 1-Wire × 2 (Room, Fins) |
+| Temperature Sensors | DS18B20 Dallas 1-Wire × 2 (Room, Fins), 4.7 kΩ pull-up to 3.3 V |
 | Outside air | SHT30 temperature and humidity probe, I2C address 0x44, powered from 3.3 V |
 | Display | SSD1306 OLED 128×64 (I2C) |
-| Relay Board | 2-Channel GPIO relay (Heater AC + External Fans) |
+| Relay Board | 2-channel relay board driven straight from GPIO (Heater (AC), External Fans) |
 | Status LED | Onboard WS2811 NeoPixel (GPIO8) |
 | AC Sensor Bias Resistors | 2× 10Ω 5W Axial Ceramic Cement resistors wired in parallel (5Ω / 5W combined), powered by 5V DC, switched by the Heater (AC) Relay |
 
@@ -49,10 +50,10 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 |---|---|
 | Heater (AC) Relay | GPIO04 |
 | External Fans Relay | GPIO05 |
-| I2C SCL (OLED) | GPIO07 |
-| I2C SDA (OLED) | GPIO09 |
+| I2C SCL (OLED, SHT30) | GPIO07 |
+| I2C SDA (OLED, SHT30) | GPIO09 |
 | NeoPixel (Onboard LED) | GPIO08 |
-| 1-Wire Bus (DS18B20) | GPIO10 |
+| 1-Wire Bus (DS18B20: Room, Fins) | GPIO10 |
 
 ### SHT30 (Outside air)
 
@@ -73,7 +74,7 @@ These are the colours on our probes; other makers differ, so check yours. Keep t
 2. Add the keys from [`secrets.example.yaml`](secrets.example.yaml) to that Home Assistant's `secrets.yaml`.
 3. Install from the ESPHome dashboard (USB the first time, then over the air).
 4. Open `http://<device-ip>` (digest login with `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Smart Cooler Fallback Hotspot**.
-5. Update the DS18B20 addresses in `smart-cooler.yaml` to match your sensors (see **Sensor Addresses**).
+5. Update the DS18B20 addresses in `smart-cooler.yaml` to match your sensors (see **Sensor Addresses**). The boot log lists every probe found on the 1-Wire bus. The SHT30 needs no setting.
 
 ## Control Logic
 
@@ -99,6 +100,8 @@ The AC (bias-resistor relay) always gets its minimum run time (120 s) and rest t
 | Target Temperature | 34 °F | 34 – 121 °F |
 | Hysteresis Range | 0.5 °F | 0 – 2 °F |
 | Freeze Recovery Margin | 4 °F | 0 – 4 °F (added to 32 °F) |
+| Too Warm Margin | 5 °F | 2 – 20 °F (Room Too Warm above target + this) |
+| Too Cold Limit | 32 °F | 25 – 40 °F (Room Too Cold below this) |
 
 ## OLED Display Pages
 
@@ -106,8 +109,8 @@ The display cycles through 8 pages every 10 seconds:
 
 | Page | Content |
 |---|---|
-| 1 | Clock + Room Temp + Target Temp |
-| 2 | Currently Running (AC / FANS / DEADBAND / FREEZE / OFF / MANUAL DB) |
+| 1 | "Smart Cooler", clock, Room and Target temperature |
+| 2 | Currently Running (PROBE FAULT / MANUAL DB / FREEZE / AC / FANS / DEADBAND / OFF) |
 | 3 | Target Temperature |
 | 4 | Room Temperature |
 | 5 | Fins Temperature |
