@@ -4,7 +4,7 @@
 
 Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Two DS18B20 probes (room, fins) and an SHT30 temperature and humidity probe (outside air) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
-**Version 1.19.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
+**Version 1.18.1** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
 
 ![Web page (example readings)](docs/web-ui.png)
 
@@ -37,7 +37,7 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 | Component | Details |
 |---|---|
 | Microcontroller | ESP32-C3-DevKitM-1 |
-| Temperature Sensors | DS18B20 Dallas 1-Wire × 2 (Room, Fins), one per pin, each with its own 4.7 kΩ pull-up to 3.3 V |
+| Temperature Sensors | DS18B20 Dallas 1-Wire × 2 (Room, Fins), 4.7 kΩ pull-up to 3.3 V |
 | Outside air | SHT30 temperature and humidity probe, I2C address 0x44, powered from 3.3 V |
 | Display | SSD1306 OLED 128×64 (I2C) |
 | Relay Board | 2-channel relay board driven straight from GPIO (Heater (AC), External Fans) |
@@ -53,8 +53,7 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 | I2C SCL (OLED, SHT30) | GPIO07 |
 | I2C SDA (OLED, SHT30) | GPIO09 |
 | NeoPixel (Onboard LED) | GPIO08 |
-| 1-Wire Bus, Room DS18B20 | GPIO10 |
-| 1-Wire Bus, Fins DS18B20 | GPIO06 |
+| 1-Wire Bus (DS18B20: Room, Fins) | GPIO10 |
 
 ### SHT30 (Outside air)
 
@@ -75,7 +74,7 @@ These are the colours on our probes; other makers differ, so check yours. Keep t
 2. Add the keys from [`secrets.example.yaml`](secrets.example.yaml) to that Home Assistant's `secrets.yaml`.
 3. Install from the ESPHome dashboard (USB the first time, then over the air).
 4. Open `http://<device-ip>` (digest login with `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Smart Cooler Fallback Hotspot**.
-5. Plug the Room probe into GPIO10 and the Fins probe into GPIO6. No addresses to set: each pin has one probe (see **Temperature probes**). The SHT30 needs no setting either.
+5. Update the DS18B20 addresses in `smart-cooler.yaml` to match your sensors (see **Sensor Addresses**). The boot log lists every probe found on the 1-Wire bus. The SHT30 needs no setting.
 
 ## Control Logic
 
@@ -130,18 +129,16 @@ The two 10Ω 5W ceramic cement resistors are wired in parallel (5Ω combined) an
 - Combined (parallel): 5Ω, 1A, 5W
 - Both resistors operate well within their 5W rating
 
-## Temperature probes
+## Sensor Addresses (DS18B20)
 
-Each DS18B20 has its own pin, so the YAML needs no 1-Wire addresses: the pin decides which probe is which.
+Update these in `smart-cooler.yaml` to match your physical sensors:
 
-| Probe | Pin | Pull-up |
-|---|---|---|
-| Room | GPIO10 | 4.7 kΩ from GPIO10 to 3.3 V |
-| Fins | GPIO6 | 4.7 kΩ from GPIO6 to 3.3 V |
+| Sensor | 1-Wire Address |
+|---|---|
+| Room | `0x790623b285d4d028` |
+| Fins | `0x470923b099a59a28` |
 
-- A replacement probe works as soon as it's plugged into the right pin, with no change to `smart-cooler.yaml`.
-- Keep one probe per pin. A second probe on the same pin would need addresses again.
-- Outside is the SHT30 on I2C (address 0x44), not a DS18B20.
+Outside is the SHT30 on I2C (address 0x44), not a DS18B20.
 
 ## Moving to another Home Assistant
 
