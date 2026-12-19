@@ -2,6 +2,11 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.18.2 — 2026-12-19
+
+### Changed
+- **Start-up logging:** the Log shows DEBUG for the first 5 minutes after boot, so the probes, SHT30 and relays can be checked as they start, then drops to INFO. If Log Level is changed by hand during those 5 minutes, it is left as set.
+
 ## v1.18.1 — 2026-12-19
 
 ### Changed

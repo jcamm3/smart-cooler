@@ -4,7 +4,7 @@
 
 Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Two DS18B20 probes (room, fins) and an SHT30 temperature and humidity probe (outside air) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
-**Version 1.18.1** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
+**Version 1.18.2** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
 
 ![Web page (example readings)](docs/web-ui.png)
 
@@ -29,7 +29,7 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 - **Runtime-configurable** target temperature, hysteresis range, and freeze-recovery margin
 - **Onboard NeoPixel LED** status: solid green while running, solid red while the Power Switch is off (its other effects can be picked by hand in Home Assistant)
 - **Probe-fault fail-safe** — if the Room or Fins probe has no reading for 30 s, the heater and fans are held off, **Sensor Fault** turns on and Currently Running shows **Sensor Fault**. A single missed reading is ignored, and the DS18B20's 85 °C power-on glitch value is discarded. With no Outside reading (SHT30 not answering for 15 s), the fans don't start and the AC does the cooling.
-- **Diagnostics**: Reset Reason (why the board last restarted) and a **Log Level** select to change how much the log shows while the device runs (shared from esphome-common)
+- **Diagnostics**: Reset Reason (why the board last restarted) and a **Log Level** select to change how much the log shows while the device runs (shared from esphome-common). The log starts at DEBUG for the first 5 minutes after boot, then drops to INFO
 - **Encrypted OTA updates** and a password-protected web UI
 
 ## Hardware
