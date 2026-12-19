@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.18.0
+#  Version:           1.19.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-13
 #**************************************************************
@@ -39,7 +39,8 @@
 #  - GPIO07: I2C SCL (OLED Display)
 #  - GPIO09: I2C SDA (OLED Display)
 #  - GPIO08: Neopixel (Onboard LED)
-#  - GPIO10: 1-Wire Bus (DS18B20 Temperature Sensors)
+#  - GPIO10: 1-Wire Bus, Room DS18B20 (one probe, 4.7k pull-up to 3.3V)
+#  - GPIO06: 1-Wire Bus, Fins DS18B20 (one probe, 4.7k pull-up to 3.3V)
 #
 #**************************************************************
 #  CHANGELOG: see CHANGELOG.md
@@ -61,7 +62,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.18.0"
+    version: "1.19.0"
 
 # === Hardware Details ===
 esp32:
@@ -211,10 +212,16 @@ number:
       sorting_group_id: common_settings
 
 # === 1-Wire Sensors ===
+# One probe per pin: each bus has a single DS18B20, so no address is needed and
+# the pin decides which probe is Room and which is Fins. A replacement probe
+# works without changing this file. Each bus needs its own 4.7k pull-up to 3.3 V.
 one_wire:
   - platform: gpio
-    pin: GPIO10    # back on GPIO10 in 1.17.2 (1.17.0 and 1.17.1 used GPIO6)
-    id: dallas_1
+    pin: GPIO10    # Room probe
+    id: bus_room
+  - platform: gpio
+    pin: GPIO6     # Fins probe
+    id: bus_fins
 
 # === i2c Sensors ===
 i2c:
@@ -473,8 +480,7 @@ binary_sensor:
 # === Sensors ===
 sensor:
   - platform: dallas_temp
-    address: 0x690417a1115aff28 # ROOM_SENSOR
-    one_wire_id: dallas_1
+    one_wire_id: bus_room          # the only probe on GPIO10: no address needed
     name: "Room Temperature" 
     id: room_temp
     icon: "mdi:thermometer"
@@ -494,8 +500,7 @@ sensor:
       sorting_group_id: common_measurements
       sorting_weight: 1
   - platform: dallas_temp
-    address: 0x990417a10ca3ff28 # FINS_SENSOR
-    one_wire_id: dallas_1
+    one_wire_id: bus_fins          # the only probe on GPIO6: no address needed
     name: "Fins Temperature" 
     id: fins_temp
     icon: "mdi:thermometer"

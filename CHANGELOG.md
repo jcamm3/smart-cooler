@@ -2,6 +2,14 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.19.0 — 2026-12-19
+
+### Changed
+- **One probe per pin:** Room DS18B20 on GPIO10, Fins DS18B20 on **GPIO6**, each on its own 1-Wire bus. With one probe per bus, the YAML needs no 1-Wire addresses, so a replacement probe works without editing the file.
+
+### Upgrading
+- Move the Fins probe's data wire to GPIO6 and give it its own 4.7 kΩ pull-up to 3.3 V. The Room probe stays on GPIO10 with its pull-up. Room and Fins keep their names and entity IDs in Home Assistant.
+
 ## v1.18.0 — 2026-12-16
 
 ### Changed
