@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Smart Cooler
 #  Device/Board:      ESP32-C3 (ESP32-C3-DevKitM-1)
-#  Version:           1.18.2
+#  Version:           1.20.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-13
 #**************************************************************
@@ -15,7 +15,7 @@
 #  DEVICE SPECIFICATIONS
 #
 #  - Board: ESP32-C3-DevKitM-1
-#  - Temperature Sensors: DS18B20 1-Wire (Room, Fins); SHT30 on I2C 0x44
+#  - Temperature Sensors: DS18B20 1-Wire (Room, Fins, AC Discharge); SHT30 on I2C 0x44
 #    (Outside temperature and humidity)
 #  - OLED Display: SSD1306 128x64 I2C
 #  - Onboard Neopixel LED for status indication
@@ -25,7 +25,7 @@
 #  SENSOR SPECIFICATIONS
 #
 #  - DS18B20 Digital Temperature Sensors (1-Wire)
-#      - Quantity: 2 (Room, Fins); Outside is an SHT30 on I2C (0x44)
+#      - Quantity: 3 (Room, Fins, AC Discharge); Outside is an SHT30 on I2C (0x44)
 #      - Range: -55°C to +125°C (-67°F to +257°F)
 #      - Accuracy: ±0.5°C over -10°C to +85°C
 #  - Internal ESP32 Temperature Sensor (for diagnostics)
@@ -61,7 +61,7 @@ esphome:
   comment: "ui:cold Cooler controller"
   project:
     name: "jcamm3.smart-cooler"
-    version: "1.18.2"
+    version: "1.20.0"
   # Start-up logging: DEBUG for the first 5 minutes so probe, SHT30 and relay
   # start-up can be checked in the Log, then back to INFO. If Log Level was
   # changed by hand in the meantime, it is left alone.
@@ -532,6 +532,47 @@ sensor:
     web_server:
       sorting_group_id: common_measurements
       sorting_weight: 2
+  # AC Discharge: the cold air leaving the AC. Monitoring only: it is not used
+  # by the control loop and does not trigger Sensor Fault.
+  - platform: dallas_temp
+    address: 0x520923b09941f428 # DISCHARGE_SENSOR
+    one_wire_id: dallas_1
+    name: "AC Discharge Temperature"
+    id: discharge_temp
+    icon: "mdi:air-conditioner"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    update_interval: 5s
+    resolution: 9
+    filters:
+      - lambda: |-
+          if (x == 85.0f) return {};
+          return x * (9.0f / 5.0f) + 32.0f;
+    unit_of_measurement: "°F"
+    web_server:
+      sorting_group_id: common_measurements
+      sorting_weight: 5
+  # How much colder the AC's air is than the room: Room minus AC Discharge.
+  # Only while the AC runs (Heater (AC) on); blank otherwise, because a resting
+  # AC's discharge drifts back to room temperature. A healthy AC holds a steady
+  # drop; one that shrinks over the weeks is losing capacity (filter, ice, gas).
+  - platform: template
+    name: "AC Temperature Drop"
+    id: ac_temp_drop
+    icon: "mdi:thermometer-minus"
+    unit_of_measurement: "°F"
+    state_class: "measurement"
+    accuracy_decimals: 1
+    update_interval: 15s
+    lambda: |-
+      const float room = id(room_temp).state;
+      const float out = id(discharge_temp).state;
+      if (!id(heater).state || isnan(room) || isnan(out)) return NAN;
+      return room - out;
+    web_server:
+      sorting_group_id: common_measurements
+      sorting_weight: 6
   # Outside air: SHT30 temperature and humidity probe on the I2C bus (0x44).
   # Its temperature keeps the name and id of the old Outside DS18B20, so Home
   # Assistant keeps the same entity and the control loop is unchanged.

@@ -2,6 +2,12 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.20.0 — 2026-12-19
+
+### Added
+- **AC Discharge Temperature:** a third DS18B20 (`0x520923b09941f428`) on the GPIO10 bus, in the air leaving the AC. Monitoring only: not used by the control loop and no Sensor Fault.
+- **AC Temperature Drop:** Room minus AC Discharge while the AC runs (blank while it rests), to show whether the AC is really cooling.
+
 ## v1.18.2 — 2026-12-19
 
 ### Changed

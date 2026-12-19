@@ -4,7 +4,7 @@
 
 Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Two DS18B20 probes (room, fins) and an SHT30 temperature and humidity probe (outside air) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
-**Version 1.18.2** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
+**Version 1.20.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
 
 ![Web page (example readings)](docs/web-ui.png)
 
@@ -12,7 +12,8 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 
 ## Features
 
-- **2× DS18B20** Dallas 1-Wire digital temperature sensors (Room, Fins)
+- **3× DS18B20** Dallas 1-Wire digital temperature sensors (Room, Fins, AC Discharge)
+- **AC Discharge Temperature** and **AC Temperature Drop** (room minus discharge while the AC runs), to show whether the AC is really cooling (monitoring only; see [AC discharge monitoring](#ac-discharge-monitoring))
 - **SHT30** temperature and humidity probe for the outside air (Outside Temperature and **Outside Humidity**)
 - **SSD1306 OLED** 128×64 display with 8 rotating status pages
 - **SNTP** time sync (America/New_York)
@@ -37,7 +38,7 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 | Component | Details |
 |---|---|
 | Microcontroller | ESP32-C3-DevKitM-1 |
-| Temperature Sensors | DS18B20 Dallas 1-Wire × 2 (Room, Fins), 4.7 kΩ pull-up to 3.3 V |
+| Temperature Sensors | DS18B20 Dallas 1-Wire × 3 (Room, Fins, AC Discharge), 4.7 kΩ pull-up to 3.3 V |
 | Outside air | SHT30 temperature and humidity probe, I2C address 0x44, powered from 3.3 V |
 | Display | SSD1306 OLED 128×64 (I2C) |
 | Relay Board | 2-channel relay board driven straight from GPIO (Heater (AC), External Fans) |
@@ -53,7 +54,7 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 | I2C SCL (OLED, SHT30) | GPIO07 |
 | I2C SDA (OLED, SHT30) | GPIO09 |
 | NeoPixel (Onboard LED) | GPIO08 |
-| 1-Wire Bus (DS18B20: Room, Fins) | GPIO10 |
+| 1-Wire Bus (DS18B20: Room, Fins, AC Discharge) | GPIO10 |
 
 ### SHT30 (Outside air)
 
@@ -129,6 +130,10 @@ The two 10Ω 5W ceramic cement resistors are wired in parallel (5Ω combined) an
 - Combined (parallel): 5Ω, 1A, 5W
 - Both resistors operate well within their 5W rating
 
+## AC discharge monitoring
+
+**AC Discharge Temperature** (monitoring only) comes from a DS18B20 clipped in the cold air leaving the AC, a few inches from its grille and out of direct contact with the fins. **AC Temperature Drop** is Room minus AC Discharge while the AC runs (blank while it rests). A healthy AC holds a steady drop; one that shrinks over the weeks is losing capacity (dirty filter, ice building, low refrigerant). Once you know your AC's normal drop, it can become a "weak cooling" alert.
+
 ## Sensor Addresses (DS18B20)
 
 Update these in `smart-cooler.yaml` to match your physical sensors:
@@ -137,6 +142,7 @@ Update these in `smart-cooler.yaml` to match your physical sensors:
 |---|---|
 | Room | `0x790623b285d4d028` |
 | Fins | `0x470923b099a59a28` |
+| AC Discharge | `0x520923b09941f428` |
 
 Outside is the SHT30 on I2C (address 0x44), not a DS18B20.
 

@@ -23,7 +23,7 @@ The top card shows the device's main readings in large tiles with short live cha
 | Card | What it shows |
 |---|---|
 | Top card | **Room Status**, the Room, Fins and Outside temperatures and **Outside Humidity** |
-| **Measurements** | **Currently Running** (AC, Fans, Deadband, Freeze Recovery, Sensor Fault, Off…) and **Freeze Recovery** |
+| **Measurements** | **Currently Running** (AC, Fans, Deadband, Freeze Recovery, Sensor Fault, Off…), **Freeze Recovery**, **AC Discharge Temperature** and **AC Temperature Drop** |
 | **Alerts** | Sensor Fault, Room Too Warm, Room Too Cold, AC Not Cooling |
 | **Controls** | Power Switch, Heater (AC), External Fans, Manual Deadband and the Thermostat |
 | **Settings** | Target Temperature, Hysteresis Range, Freeze Recovery Margin and the alert limits |
@@ -37,6 +37,8 @@ The top card shows the device's main readings in large tiles with short live cha
 **How it cools.** When outside air is at least 20 °F colder than the room it runs the **External Fans**; they keep running while outside stays at least 15 °F colder. Otherwise it runs the AC (**Heater (AC)** powers the bias resistors on the AC's own sensor). The control loop runs the AC at least 2 minutes and rests it at least 3 minutes, also after a restart.
 
 **Hold everything off for a while.** Turn on **Manual Deadband**.
+
+**Is the AC really cooling?** **AC Discharge Temperature** is the air coming out of the AC, and **AC Temperature Drop** is how much colder that air is than the room, shown only while the AC runs. Note the drop your AC gives when it's working well; if it shrinks over time, clean the filter and check for ice before it gets bad enough to trip AC Not Cooling.
 
 **Thermostat in Home Assistant.** Cool turns the Power Switch on, Off turns it off; the setpoint is Target Temperature.
 
@@ -90,6 +92,8 @@ If a new version doesn't start properly, the board goes back to the version it w
 | **Outside Temperature** or **Outside Humidity** shows a dash | The SHT30 isn't answering on I2C. Check its four wires, that VCC is on 3.3 V, and that the cable hasn't been extended. The fans won't start without an Outside reading; the AC still runs. |
 | A temperature shows a dash but the others are fine | That probe's address in the YAML doesn't match the probe. The Log lists every probe found on the bus at start-up; put the right address in the YAML and install again. |
 | **Freeze Recovery** is on and nothing runs | The fins reached 32 °F, so cooling stops for at least a minute and until the fins warm to 32 °F + **Freeze Recovery Margin**. This is normal after long AC runs; if it happens often, check the AC unit and the airflow over the fins. |
+| **AC Temperature Drop** is small or near 0 while the AC runs | The AC is moving air but not cooling it: dirty filter, ice on the coil, or a refrigerant problem. If the drop is fine but the room still warms, check the door and the AC's size for the room. |
+| **AC Discharge Temperature** shows a dash | Check that probe's plug and wiring. It's monitoring only, so the cooler keeps running without it. |
 | The room stays warm and **AC Not Cooling** is on | The AC has been on for 15 minutes and the fins are not at least 5 °F colder than the room. Check the AC has power, isn't iced over, and that the bias resistors are still against its sensor. |
 | The AC won't start when you switch it on | The AC must rest 3 minutes between runs, including after a restart. Wait, or see the AC rest notes above. |
 | Fans and AC never run together | That's by design: the two relays are interlocked. |
