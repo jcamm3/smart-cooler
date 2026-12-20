@@ -2,9 +2,9 @@
 
 > Smart Cooler is the original ESP32-C3-DevKitM-1 build of [cooler-monitor](https://github.com/jcamm3/cooler-monitor), kept as its own device. It started as a copy of cooler-monitor at v1.4.0, the last ESP32-C3 version. cooler-monitor carries on with the XIAO ESP32-C6 build. Both can run on the same Home Assistant.
 
-Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Two DS18B20 probes (room, fins) and an SHT30 temperature and humidity probe (outside air) drive the control logic, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
+Controls the temperature in a cold storage room with a heater (an AC unit) and external fans. Two DS18B20 probes (room, fins) and an SHT30 temperature and humidity probe (outside air) drive the control logic, a third DS18B20 watches the AC's discharge air, with freeze recovery, a manual deadband, an OLED status display and an RGB status LED.
 
-**Version 1.20.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
+**Version 1.21.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer · In development: runs on one Home Assistant until it moves to its permanent one.
 
 ![Web page (example readings)](docs/web-ui.png)
 
@@ -20,7 +20,8 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 - **Built-in web interface** (v3) with grouped, sortable controls
 - **Home Assistant API** integration with encrypted connection
 - **Alerts** card: Sensor Fault, **Room Too Warm** (above Target + Too Warm Margin for 30 min), **Room Too Cold** (below Too Cold Limit for 10 min) and **AC Not Cooling** (AC on 15 min but the fins not 5 °F colder than the room). All stay clear during a Sensor Fault and while the Power Switch is off. Their limits are in Settings.
-- **Power Switch** (shared, from esphome-common), first row of Controls: off pauses the cooler (AC and fans off, OLED off, LED red), on puts it back as it was (LED green). Starts on for a new board and remembers its setting.
+- **Power Switch** (shared, from esphome-common), first row of Controls. Starts on for a new board and remembers its setting.
+- **Power Switch off = bench mode**: the AC and fans turn off once, then all control code stops (control loop, alerts and the AC rest guard), so every relay can be switched by hand or clicked with the Relay Click Test without waiting for the AC rest countdown. Only the AC/fans interlock stays. The OLED goes off and the LED shows red. Turning it back on turns the AC and fans off and hands them back to the control loop (LED green), which waits out the AC rest time from the last manual change. Disconnect the AC before clicking it by hand: nothing stops short-cycling while the Power Switch is off
 - **Thermostat entity** for Home Assistant's thermostat card: Cool/Off switches the Power Switch, the setpoint is Target Temperature (34–121 °F), and the action shows Cooling (AC), Fan (outside-air fans), Idle or Off. It runs no logic of its own; the control loop does the work.
 - **Heater + External Fan** relay control with interlock
 - **Freeze Recovery** mode — pauses cooling when fins ≤ 32 °F until fins warm above recovery threshold
@@ -28,9 +29,9 @@ Controls the temperature in a cold storage room with a heater (an AC unit) and e
 - **Compressor protection** — the AC runs at least 2 minutes and rests at least 3 minutes between runs, including after a reboot or power cut
 - **Outside-air fan hysteresis** — fans start when outside is 20 °F colder than the room and keep going while it stays 15 °F colder, so fans and AC don't keep swapping
 - **Runtime-configurable** target temperature, hysteresis range, and freeze-recovery margin
-- **Onboard NeoPixel LED** status: solid green while running, solid red while the Power Switch is off (its other effects can be picked by hand in Home Assistant)
+- **Onboard NeoPixel LED** status: solid green while running, solid red while the Power Switch is off
 - **Probe-fault fail-safe** — if the Room or Fins probe has no reading for 30 s, the heater and fans are held off, **Sensor Fault** turns on and Currently Running shows **Sensor Fault**. A single missed reading is ignored, and the DS18B20's 85 °C power-on glitch value is discarded. With no Outside reading (SHT30 not answering for 15 s), the fans don't start and the AC does the cooling.
-- **Diagnostics**: Reset Reason (why the board last restarted) and a **Log Level** select to change how much the log shows while the device runs (shared from esphome-common). The log starts at DEBUG for the first 5 minutes after boot, then drops to INFO
+- **Diagnostics**: Reset Reason (why the board last restarted), AC Rest Remaining, and a **Log Level** select to change how much the log shows while the device runs (shared from esphome-common). The log starts at DEBUG for the first 5 minutes after boot, then drops to INFO
 - **Encrypted OTA updates** and a password-protected web UI
 
 ## Hardware
@@ -81,7 +82,7 @@ These are the colours on our probes; other makers differ, so check yours. Keep t
 
 The main interval (5 s) runs a state machine. Higher items win:
 
-1. **Power off** → heater and fans off; deadband and manual deadband cleared.
+1. **Power off** (bench mode) → no automatic control: the AC and fans were turned off once when the Power Switch went off, and after that the relays are left to manual switching and the Relay Click Test; deadband and manual deadband cleared.
 2. **Probe fault** (Room or Fins with no reading for 30 s) → heater and fans off until the probe reads again.
 3. **Manual Deadband** → heater and fans off.
 4. **Freeze Recovery** (fins ≤ 32 °F) → heater and fans off for at least 60 s, then until the fins read above `32 + margin`.
@@ -93,6 +94,17 @@ The main interval (5 s) runs a state machine. Higher items win:
    - **AC running:** hand over to the fans when the room is above the upper threshold and outside ≤ room − 20 °F.
 
 The AC (bias-resistor relay) always gets its minimum run time (120 s) and rest time (180 s), except for safety stops (power off, probe fault, manual deadband, freeze recovery), which turn it off at once. The 180 s rest also applies after every boot. The tunables are in the `substitutions:` block at the top of `smart-cooler.yaml`.
+
+## Bench testing
+
+Turn the **Power Switch** off for bench work (see Features): all control stops and every relay can be switched by hand. The bench tools are in **Device**:
+
+- **Relay Click Test** (Power Switch off) pulses the Heater (AC) relay, then the External Fans relay, 2 s each. Disconnect the AC and fans first. The 2 s AC pulse is let through the rest guard.
+- **Show All Display Pages** shows each OLED page for 2 s.
+
+**AC rest guard:** with the Power Switch on, a Heater (AC) turn-on before the AC has rested 3 minutes is turned straight back off and logged, whoever asked for it. **AC Rest Remaining** in Diagnostics counts down the seconds until the AC may start (0 = it may start now).
+
+The OLED, **Room Status** and freeze recovery use the same Room, Fins and Outside readings the control loop last acted on, so they always agree with what it decided.
 
 ## Settings
 

@@ -2,6 +2,26 @@
 
 All notable changes to the Smart Cooler. The version matches `project: version` in the YAML.
 
+## v1.21.0 — 2026-12-19
+
+Brings the Smart Cooler in line with the Cooler Monitor so both coolers behave the same way.
+
+### Changed
+- **Power Switch off = bench mode** (as on the Cooler Monitor): the AC and fans turn off once, then all control stops, so each relay can be switched by hand. Before, the control loop forced them off every 5 s. Turning it back on turns both off and hands them back to the control loop.
+- **Control loop** is now the Cooler Monitor's, line for line.
+- The OLED, Room Status and freeze recovery use the readings the control loop last acted on.
+- Currently Running and the OLED read the relays directly.
+- Onboard LED keeps only its two used effects: Solid Green (running) and Solid Red (Power Switch off).
+
+### Added
+- **AC rest guard:** with the Power Switch on, turning Heater (AC) on by hand before the AC has rested 3 minutes is refused and logged.
+- **AC Rest Remaining** in Diagnostics.
+- **Relay Click Test** and **Show All Display Pages** buttons in Device.
+
+### Removed
+- Hidden leftovers nothing used: AC State, Fan State, Deadband State, Power State, Manual Deadband (hidden copy), Target Temp, Hysteresis and Freeze Recovery Temp, and the `ac_state`, `fan_state` and `power_state` globals.
+- LED effects Solid Blue, Solid White, Blink Blue/Green/Red/White and Rainbow.
+
 ## v1.20.0 — 2026-12-19
 
 ### Added

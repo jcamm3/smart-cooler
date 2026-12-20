@@ -27,8 +27,8 @@ The top card shows the device's main readings in large tiles with short live cha
 | **Alerts** | Sensor Fault, Room Too Warm, Room Too Cold, AC Not Cooling |
 | **Controls** | Power Switch, Heater (AC), External Fans, Manual Deadband and the Thermostat |
 | **Settings** | Target Temperature, Hysteresis Range, Freeze Recovery Margin and the alert limits |
-| **Device** | Onboard LED, OLED Display, Restart, Safe Mode |
-| **Diagnostics** | Status, Uptime, WiFi Signal, Internal Temperature, IP Address, Version, Reset Reason |
+| **Device** | Onboard LED, OLED Display, Restart, Safe Mode, Relay Click Test, Show All Display Pages |
+| **Diagnostics** | Status, Uptime, WiFi Signal, Internal Temperature, IP Address, Version, Reset Reason, AC Rest Remaining, Log Level |
 
 ## Everyday use
 
@@ -46,7 +46,14 @@ The top card shows the device's main readings in large tiles with short live cha
 
 The **Power Switch** is the first row of **Controls**. It pauses the device without unplugging it, and it remembers its setting through restarts and power cuts. Readings keep updating while it is off, so Home Assistant's history has no gaps.
 
-Off: the control loop holds the AC and fans off, the OLED goes off and the LED shows red. On: the LED shows green, the OLED comes back if it was on, and the control loop takes over again. Setting the Thermostat to Off does the same.
+With the Power Switch **off**, the device is in bench mode:
+
+- The AC and fans turn off once, then all automatic control stops: no control loop, alerts or AC rest countdown.
+- You can switch every relay by hand, and **Relay Click Test** runs.
+- Only the interlock stays (the AC and fans are never on together). **Disconnect the AC before switching it by hand**: nothing stops it short-cycling.
+- The OLED goes off and the LED shows red.
+
+Turning it back **on** turns the AC and fans off and hands them back to the control loop, which waits out the AC's 3-minute rest from your last change. The LED shows green and the OLED comes back if it was on. Setting the Thermostat to Off also turns the Power Switch off.
 
 ## Alerts
 
@@ -69,6 +76,10 @@ The first three stay off while the Power Switch is off and during a Sensor Fault
 | Too Warm Margin | 5 °F | 2–20 °F | Room Too Warm limit, above target |
 | Too Cold Limit | 32 °F | 25–40 °F | Room Too Cold limit |
 
+## Testing on the bench
+
+Turn the **Power Switch** off first (see above), and disconnect the loads. Then, in **Device**: **Relay Click Test** clicks Heater (AC), then External Fans, 2 s each. **Show All Display Pages** steps through the OLED pages. **AC Rest Remaining** in Diagnostics counts down until the AC may start again.
+
 ## Device and Diagnostics
 
 - **Restart** reboots the device. Settings are kept.
@@ -87,6 +98,7 @@ If a new version doesn't start properly, the board goes back to the version it w
 
 | Problem | What to do |
 |---|---|
+| Heater (AC) turns itself straight back off when you switch it on | The AC rest guard: the AC rested less than 3 minutes. The Log says how long it has rested. Wait, or turn the Power Switch off for bench work. |
 | **Sensor Fault** is on, and Currently Running shows Sensor Fault | The Room or Fins probe has given no reading for 30 s. The AC and fans are held off until it reads again. Check the probe plugs and wiring. If the Log shows **1-wire bus is held low**, the data wire is shorted to ground, a probe is wired backwards (it feels warm; unplug it straight away) or the 4.7 kΩ resistor goes to GND instead of 3.3 V. Unplug the probes and add them back one at a time to find the bad one. |
 | Room and Fins read exactly 32.0 °F and never move | Same cause as "held low": the bus is stuck and the reads come back as zero. Treat it as a wiring fault, as above. |
 | **Outside Temperature** or **Outside Humidity** shows a dash | The SHT30 isn't answering on I2C. Check its four wires, that VCC is on 3.3 V, and that the cable hasn't been extended. The fans won't start without an Outside reading; the AC still runs. |
